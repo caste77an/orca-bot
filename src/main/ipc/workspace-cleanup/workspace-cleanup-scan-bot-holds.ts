@@ -9,6 +9,7 @@ import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { PRCacheView } from '../../../shared/sidebar-list/feed-facts/workspace-review-facts'
 import type { WorkspaceCleanupCandidate } from '../../../shared/workspace-cleanup/workspace-cleanup'
+import { botWorkspaceKeys } from '../../../shared/bots/bot-homes'
 import {
   folderWorkspaceKey,
   worktreeWorkspaceKey
@@ -74,7 +75,7 @@ export function readManualScanBotHomeKeys(
 ): ReadonlySet<string> {
   const keys = new Set<string>()
   for (const bot of store.getBots?.() ?? []) {
-    keys.add(folderWorkspaceKey(bot.folderWorkspaceId))
+    botWorkspaceKeys(bot).forEach((key) => keys.add(key))
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: loadedBotGroupHomeFolderIds only performs a WeakMap lookup by runtime identity.
   for (const id of loadedBotGroupHomeFolderIds(runtime as OrcaRuntimeService)) {

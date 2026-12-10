@@ -1,12 +1,12 @@
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../shared/bot-types'
+import { botWorkspaceKeys } from '../../shared/bots/bot-homes'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { AgentSessionRecordReader } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { sessionTabClosedCheck } from '../runtime/orchestration/mailbox/routing/structured-session-mail-address'
 import { createIdleItemLineageReader, readIdleItemChat } from './bot-idle-item-lineage'
 
-type BotHome = Pick<Bot, 'id' | 'chatSessionId' | 'folderWorkspaceId'>
+type BotHome = Pick<Bot, 'id' | 'chatSessionId' | 'folderWorkspaceId' | 'workFolderWorkspaceIds'>
 
 /** Resolve only this bot's idle items and Home. Tab state and location are live on each turn. */
 export function createBotIdleItemChatRouter() {
@@ -26,7 +26,7 @@ export function createBotIdleItemChatRouter() {
     const readEnd = lineage(records, bot.id, kept, roster)
     // The running host supports keyed tab queries. An older reader cannot prove retirement cheaply.
     const closed = records.isSessionTabRetired ? sessionTabClosedCheck(records) : () => false
-    const workspace = folderWorkspaceKey(bot.folderWorkspaceId)
+    const workspaces = new Set<string>(botWorkspaceKeys(bot))
     const endpoint = (root: string) => {
       if (!isOrcaSessionId(root)) {
         return null
@@ -49,7 +49,7 @@ export function createBotIdleItemChatRouter() {
       }
       if (
         !record ||
-        record.location.workspaceId !== workspace ||
+        !workspaces.has(record.location.workspaceId) ||
         record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID
       ) {
         return null

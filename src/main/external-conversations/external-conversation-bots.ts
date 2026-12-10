@@ -7,7 +7,7 @@ import type {
 import { linkedChat, type LinkableChat } from './external-conversation-chat-delivery'
 import { findLink, type ExternalConversationLinkStore } from './external-conversation-links'
 import type { Bot } from '../../shared/bot-types'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { botOwnsWorkspace } from '../../shared/bots/bot-homes'
 import {
   refused,
   type ConversationKey,
@@ -59,7 +59,7 @@ export async function botChatFor(
  */
 export function botReplyRefusal(
   { bot: speaksFor, worktreeId }: ReplyTarget,
-  bots: readonly Pick<Bot, 'id' | 'folderWorkspaceId'>[]
+  bots: readonly Pick<Bot, 'id' | 'folderWorkspaceId' | 'workFolderWorkspaceIds'>[]
 ): 'bot_chat_reply' | 'not_this_bots_conversation' | null {
   if (!speaksFor) {
     return null
@@ -68,7 +68,5 @@ export function botReplyRefusal(
     return 'bot_chat_reply'
   }
   const bot = bots.find((entry) => entry.id === speaksFor.botId)
-  return bot && folderWorkspaceKey(bot.folderWorkspaceId) === worktreeId
-    ? null
-    : 'not_this_bots_conversation'
+  return bot && botOwnsWorkspace(bot, worktreeId) ? null : 'not_this_bots_conversation'
 }

@@ -4,6 +4,7 @@ import {
   type WorkspaceKey
 } from '../../../../shared/workspace/identity/workspace-scope'
 import type { WorkspaceBotOwner } from '../../../../shared/worktree/types'
+import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
 import type {
   ResolvedWorkspaceParent,
   WorktreeLineageInput,
@@ -75,9 +76,7 @@ export async function resolveBotOwnerForActorWorkspace(
   const folderKey =
     scope?.type === 'folder' ? folderWorkspaceKey(scope.folderWorkspaceId) : undefined
   if (folderKey) {
-    const directBot = (store?.getBots?.() ?? []).find(
-      (bot) => folderWorkspaceKey(bot.folderWorkspaceId) === folderKey
-    )
+    const directBot = botOfHomeWorkspace(store?.getBots?.() ?? [], folderKey)
     const member = directBot
       ? undefined
       : deps.groupHomeMemberBot?.(folderKey, callerAgentSessionId)

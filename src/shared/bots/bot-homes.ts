@@ -10,7 +10,11 @@ import {
   getFolderWorkspaceChildWorktrees,
   type FolderWorkspaceChildWorktrees
 } from '../folder-workspace-child-worktrees'
-import { folderWorkspaceKey, parseWorkspaceKey } from '../workspace/identity/workspace-scope'
+import {
+  folderWorkspaceKey,
+  parseWorkspaceKey,
+  type WorkspaceKey
+} from '../workspace/identity/workspace-scope'
 
 type BotHomeWorkspace = Pick<FolderWorkspace, 'id' | 'connectionId' | 'executionHostId'>
 /** A paired server's bots name that server, not `local`, once the phone has read them. */
@@ -25,7 +29,7 @@ type BotWorkspaceOwner = Pick<Bot, 'folderWorkspaceId'> &
   Partial<Pick<Bot, 'workFolderWorkspaceIds'>>
 
 /** The home's workspace key first, then each work folder's. */
-export function botWorkspaceKeys(bot: BotWorkspaceOwner): string[] {
+export function botWorkspaceKeys(bot: BotWorkspaceOwner): WorkspaceKey[] {
   return [
     folderWorkspaceKey(bot.folderWorkspaceId),
     ...(bot.workFolderWorkspaceIds ?? []).map(folderWorkspaceKey)
@@ -67,6 +71,25 @@ export function botOfHomeWorkspace<B extends BotWorkspaceOwner>(
     bots.find((bot) => isBotWorkFolder(bot, workspaceId)) ??
     null
   )
+}
+
+/** Each bot's home and work-folder keys to `valueOf(bot)`; as `botOfHomeWorkspace`, a home beats another bot's work-folder claim. */
+export function botWorkspaceKeyMap<B extends BotWorkspaceOwner, V>(
+  bots: readonly B[],
+  valueOf: (bot: B) => V
+): Map<string, V> {
+  const map = new Map<string, V>(
+    bots.map((bot) => [folderWorkspaceKey(bot.folderWorkspaceId), valueOf(bot)])
+  )
+  for (const bot of bots) {
+    for (const id of bot.workFolderWorkspaceIds ?? []) {
+      const key = folderWorkspaceKey(id)
+      if (!map.has(key)) {
+        map.set(key, valueOf(bot))
+      }
+    }
+  }
+  return map
 }
 
 export function isBotHome(workspace: BotHomeWorkspace, bot: BotHomeOwner): boolean {

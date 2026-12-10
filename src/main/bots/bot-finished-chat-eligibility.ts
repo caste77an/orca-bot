@@ -4,16 +4,15 @@ import {
   isOrcaSessionId,
   type OrcaSessionId
 } from '../../shared/agent-session/identity/orca-session-address'
+import type { Bot } from '../../shared/bot-types'
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
+import { botOwnsWorkspace, botWorkspaceKeys } from '../../shared/bots/bot-homes'
 import {
   LOCAL_EXECUTION_HOST_ID,
   normalizeExecutionHostId
 } from '../../shared/execution-host/execution-host'
 import { isFloatingWorkspaceId } from '../../shared/workspace/identity/floating-workspace-worktree'
-import {
-  folderWorkspaceKey,
-  parseWorkspaceKey
-} from '../../shared/workspace/identity/workspace-scope'
+import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   closeStructuredAgentSessionChild,
@@ -152,8 +151,8 @@ function isDeletedBotOrphanChat(
     (liveFolderIds
       ? liveFolderIds.has(parsed.folderWorkspaceId)
       : lookupFolderWorkspace(store, parsed.folderWorkspaceId) !== undefined) ||
-    (store.getBotsIncludingPending?.() ?? store.getBots?.() ?? []).some(
-      (bot) => bot.folderWorkspaceId === parsed.folderWorkspaceId
+    (store.getBotsIncludingPending?.() ?? store.getBots?.() ?? []).some((bot) =>
+      botOwnsWorkspace(bot, location.workspaceId)
     )
   ) {
     return false
@@ -166,12 +165,12 @@ function isDeletedBotOrphanChat(
 
 export function createDeletedBotOrphanSweeper(
   runtime: OrcaRuntimeService,
-  bots: readonly { folderWorkspaceId: string }[],
+  bots: readonly Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds'>[],
   quietMs: number,
   guards: BotChatCloseGuards,
   botsRoot?: string | null
 ) {
-  const liveBotWorkspaceIds = new Set(bots.map((bot) => folderWorkspaceKey(bot.folderWorkspaceId)))
+  const liveBotWorkspaceIds = new Set(bots.flatMap((bot) => botWorkspaceKeys(bot)))
   let liveFolderIds: ReadonlySet<string> | null | undefined
   const getLiveFolderIds = () => {
     if (liveFolderIds === undefined) {
@@ -212,7 +211,7 @@ export function createDeletedBotOrphanSweeper(
         (host.deps.now?.() ?? Date.now()) - guards.lastActivityAt(liveRecord) >= quietMs &&
         isDeletedBotOrphanChat(
           runtime,
-          new Set(runtime.bots.list().map((bot) => folderWorkspaceKey(bot.folderWorkspaceId))),
+          new Set(runtime.bots.list().flatMap((bot) => botWorkspaceKeys(bot))),
           liveRecord,
           botsRoot
         ) &&

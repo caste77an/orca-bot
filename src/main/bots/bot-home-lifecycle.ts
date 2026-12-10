@@ -11,7 +11,7 @@ import {
   botHomeAgent,
   type BotHomeOf
 } from '../../shared/bots/bot-home-of'
-import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
+import { botOfHomeWorkspace, isBotWorkFolder } from '../../shared/bots/bot-homes'
 import { carryQueuedMessages } from './bot-chat-queued-carry'
 import type { BotChatDependencies, BotChatHost } from './bot-chat-session'
 import { botHomeRootOf, nameNewHome } from './bot-home-chat-name'
@@ -148,7 +148,8 @@ export function botHomeLifecycle(
       host.deps.store.isSessionUnreadable?.(nextSessionId) ||
       host.deps.store.isSessionInBackground?.(nextSessionId) ||
       !host.isSessionTabVisible(nextSessionId) ||
-      !botOfHomeWorkspace([bot], nextRecord.location.workspaceId)
+      !botOfHomeWorkspace([bot], nextRecord.location.workspaceId) ||
+      isBotWorkFolder(bot, nextRecord.location.workspaceId)
     ) {
       return null
     }

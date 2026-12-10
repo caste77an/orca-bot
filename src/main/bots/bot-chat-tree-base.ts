@@ -8,7 +8,7 @@ import { defaultAgentChatLabel } from '../../shared/agent-session/conversation-n
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { Bot } from '../../shared/bot-types'
-import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
+import { botOfHomeWorkspace, botWorkspaceKeys } from '../../shared/bots/bot-homes'
 import type { BotChatOrigin, BotChatTreeChat } from '../../shared/bots/bot-chat-tree'
 import { HOME_CHAT_TITLE } from '../../shared/bots/bot-chat-tree-model'
 import { botHomeRoots, botHomes, type BotHomeOf } from '../../shared/bots/bot-home-of'
@@ -76,7 +76,7 @@ export function botChatInputsKey(inputs: BotChatInputs): string {
   // Runs without a chat session or terminal pane never enter chats, originBySessionId, or placement.
   const activeRuns = inputs.runs.filter((run) => Boolean(run.chatSessionId || run.terminalPaneKey))
   return JSON.stringify([
-    bot.folderWorkspaceId,
+    botWorkspaceKeys(bot),
     botHomes(bot).map((home) => home.sessionId),
     // Teammate Homes are titled at read time; a title change must rebuild what was built from it.
     [...teammateHomeTitlesBySession(bot)],

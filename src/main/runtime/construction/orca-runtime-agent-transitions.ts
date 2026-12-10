@@ -19,7 +19,7 @@ import type { ExternalConversationSeam } from '../../external-conversations/exte
 import { installExternalConversations } from '../../external-conversations/external-conversations-install'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
-import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceKeyMap } from '../../../shared/bots/bot-homes'
 import {
   OrcaRuntimeWithTerminalWorkerRestartResume,
   unrefTimer
@@ -138,11 +138,9 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithTer
   /** A bot thread in this chat is no longer new: the owner opened the chat, or a run owns it. */
   readonly markBotThreadSeen = this.externalConversations.threadSeen
 
-  /** The bot whose home a worktree is, or whose home it sits under (its agents work for that bot). */
+  /** The bot whose home or work folder a worktree is, or sits under (its agents work for that bot). */
   private botOfWorkspace(worktreeId: string): string | null {
-    const homes = new Map<string, string>(
-      this.bots.list().map((bot) => [folderWorkspaceKey(bot.folderWorkspaceId), bot.id])
-    )
+    const homes = botWorkspaceKeyMap(this.bots.list(), (bot) => bot.id)
     const home = homes.get(worktreeId)
     if (home) {
       return home

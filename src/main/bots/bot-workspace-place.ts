@@ -15,6 +15,7 @@ import {
   type WorkspaceKey
 } from '../../shared/workspace/identity/workspace-scope'
 import type { Bot } from '../../shared/bot-types'
+import { botOwnsWorkspace, botWorkspaceKeyMap } from '../../shared/bots/bot-homes'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { WorktreeMeta } from '../../shared/worktree/meta-types'
 import type { WorkspaceBotOwner, Worktree } from '../../shared/worktree/types'
@@ -31,7 +32,9 @@ export type ResolvedWorkspaceBotOwner =
 
 export type BotWorkspacePlaceStore = {
   getSettings?: () => { botsEnabled?: boolean } | undefined
-  getBots?: () => readonly (Pick<Bot, 'folderWorkspaceId'> & { id?: string })[]
+  getBots?: () => readonly (Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds'> & {
+    id?: string
+  })[]
   getFolderWorkspace?: (
     id: string
   ) => Pick<FolderWorkspace, 'id' | 'isArchived' | 'botOwner'> | undefined
@@ -84,10 +87,7 @@ export function botOwnerOf(
     options.ownInstallationId ?? knownHostInstallationId(getCanonicalUserDataPath())
   const executionHostId = workspace.executionHostId ?? LOCAL_EXECUTION_HOST_ID
   const bots = store.getBots?.() ?? []
-  const botByHome = new Map<string, Pick<Bot, 'folderWorkspaceId'> & { id?: string }>()
-  for (const bot of bots) {
-    botByHome.set(folderWorkspaceKey(bot.folderWorkspaceId), bot)
-  }
+  const botByHome = botWorkspaceKeyMap(bots, (bot) => bot)
   const liveBotIds = store.getBots ? new Set(bots.flatMap((bot) => (bot.id ? [bot.id] : []))) : null
   const isLiveStamp = (
     candidate: WorkspaceBotOwner | undefined
@@ -285,7 +285,7 @@ export function readHostBotWorkspacePlace(
       ? folderWorkspaceKey(scope.folderWorkspaceId)
       : worktreeWorkspaceKey(scope?.type === 'worktree' ? scope.worktreeId : workspaceId)
   const isHome =
-    (store.getBots?.() ?? []).some((bot) => folderWorkspaceKey(bot.folderWorkspaceId) === key) ||
+    (store.getBots?.() ?? []).some((bot) => botOwnsWorkspace(bot, key)) ||
     (readExtraHomeFolderIds?.() ?? []).some((id) => folderWorkspaceKey(id) === key)
   if (isHome) {
     return 'home'

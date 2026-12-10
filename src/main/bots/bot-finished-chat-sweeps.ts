@@ -6,7 +6,7 @@ import {
   type OrcaSessionId
 } from '../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../shared/bot-types'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceKeyMap } from '../../shared/bots/bot-homes'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -44,9 +44,7 @@ const openSessionIds = (store: HostRecordStore): string[] => [
 
 /** Resolves open session ids to live chats in bot homes (or null bot for orphan checks). */
 const botHomeChatOf = (store: HostRecordStore, bots: readonly Bot[]) => {
-  const botByHome = new Map<string, Bot>(
-    bots.map((bot) => [folderWorkspaceKey(bot.folderWorkspaceId), bot])
-  )
+  const botByHome = botWorkspaceKeyMap(bots, (bot) => bot)
   return (sessionId: string) => {
     if (!isOrcaSessionId(sessionId)) {
       return null

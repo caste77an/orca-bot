@@ -4,7 +4,7 @@
 import { structuredAgentSessionIdOfTab } from '../../shared/agent-session/view/structured-agent-session-tab'
 import type { Bot } from '../../shared/bot-types'
 import type { BotChangeScope } from '../../shared/bots/bot-change-scope'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceKeyMap, botWorkspaceKeys } from '../../shared/bots/bot-homes'
 import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import type { AgentSessionRecordReader } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
@@ -134,7 +134,7 @@ export class BotChatTreeIndex {
   }
 
   private rebuild(bot: Bot, inputs: BotChatInputs, reader: AgentSessionRecordReader | null) {
-    const records = this.records.recordsIn(folderWorkspaceKey(bot.folderWorkspaceId), reader)
+    const records = this.records.recordsIn(botWorkspaceKeys(bot), reader)
     const entry = newBotChatTreeEntry(
       buildBotChatBase(this.context(), reader, inputs, records),
       records,
@@ -184,9 +184,7 @@ export class BotChatTreeIndex {
   }
 
   private botOfHomeMap(): Map<string, string> {
-    return new Map(
-      this.deps.bots().map((bot) => [folderWorkspaceKey(bot.folderWorkspaceId), bot.id])
-    )
+    return botWorkspaceKeyMap(this.deps.bots(), (bot) => bot.id)
   }
 
   /** The store committed these records: each bot whose home they were or are in hears of it, and each

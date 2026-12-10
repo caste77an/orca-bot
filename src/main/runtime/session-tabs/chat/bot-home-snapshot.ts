@@ -5,7 +5,7 @@ import {
   removeTabGroupLayoutLeaf
 } from '../../../../shared/workspace-layout/tab-groups/tab-group-moves'
 import type { Bot } from '../../../../shared/bot-types'
-import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
+import { botOfHomeWorkspace, isBotWorkFolder } from '../../../../shared/bots/bot-homes'
 import { botHome, type BotHomeOf } from '../../../../shared/bots/bot-home-of'
 import { areHostBotsEnabled } from '../../../bots/bot-team-policy'
 import { readerOfTabList } from '../person/person-workspace-target'
@@ -29,7 +29,7 @@ export function botHomeSessionId(
   const bot = areHostBotsEnabled(store?.getSettings?.())
     ? botOfHomeWorkspace(store?.getBots?.() ?? [], workspaceId)
     : undefined
-  return bot ? botHome(bot, of) : null
+  return bot && !isBotWorkFolder(bot, workspaceId) ? botHome(bot, of) : null
 }
 
 /** The Home pinned in a tab list: a teammate's own list pins their Home, not the owner's. */

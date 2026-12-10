@@ -1,9 +1,9 @@
-// Propagate updated bot launch settings to the bot's existing home-workspace chats.
+// Propagate updated bot launch settings to the bot's existing chats in its home and work folders.
 import type { Bot } from '../../shared/bot-types'
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { botHomes } from '../../shared/bots/bot-home-of'
+import { botWorkspaceKeys } from '../../shared/bots/bot-homes'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { botHomeRootOf } from './bot-home-chat-name'
 import { botEffectiveLaunchOptions } from './bot-start-options'
@@ -67,8 +67,10 @@ export function syncBotLaunchOptions(
       const { store } = host.deps
       const candidates: { sessionId: string; root: string }[] = []
       const nonHomeRootSet = new Set<string>()
-      const homeWs = folderWorkspaceKey(bot.folderWorkspaceId)
-      for (const sessionId of store.conversationIdsKeyedBy(BOT_WORKSPACE_KEYS, homeWs)) {
+      const sessionIds = botWorkspaceKeys(bot).flatMap((key) =>
+        store.conversationIdsKeyedBy(BOT_WORKSPACE_KEYS, key)
+      )
+      for (const sessionId of sessionIds) {
         if (
           isBotGroupMemberSession(sessionId) ||
           store.deletedChats.hasSession(sessionId) ||

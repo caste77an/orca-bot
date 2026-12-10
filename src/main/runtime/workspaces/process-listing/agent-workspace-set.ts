@@ -8,6 +8,7 @@ import {
   type WorkspaceKey
 } from '../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../shared/worktree/types'
+import { botWorkspaceKeys } from '../../../../shared/bots/bot-homes'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { botHomeLookup } from './runtime-worktree-ps-summaries'
 
@@ -33,7 +34,7 @@ export function collectAgentWorkspaceSet(
   }
   const homeKey = folderWorkspaceKey(bot.folderWorkspaceId)
   const homeOf = botHomeLookup(store, worktrees, ownInstallationId)
-  const keys = new Set<WorkspaceKey>([homeKey])
+  const keys = new Set<WorkspaceKey>(botWorkspaceKeys(bot))
   const repoIds = new Set<string>()
   const groupIds = new Set<string>()
   for (const worktree of worktrees) {
@@ -68,7 +69,7 @@ export function agentHasWorkspace(set: AgentWorkspaceSet, id: string | null | un
 /** A worker workspace of an agent, with the Task its lineage names (the Run that created it). */
 export type AgentWorkerWorkspace = { key: WorkspaceKey; taskId?: string }
 
-/** Each named agent's worker workspaces (its set less its Home), from one walk of the host's rows. */
+/** Each named agent's worker workspaces (its set less its Home and work folders), from one walk of the host's rows. */
 export function collectAgentWorkerWorkspaces(
   store: RuntimeStore | null,
   worktrees: readonly Worktree[],
@@ -78,6 +79,11 @@ export function collectAgentWorkerWorkspaces(
   const botByHome = new Map(
     (store?.getBots?.() ?? []).flatMap((bot) =>
       named.has(bot.id) ? [[folderWorkspaceKey(bot.folderWorkspaceId), bot.id] as const] : []
+    )
+  )
+  const workFolders = new Set(
+    (store?.getBots?.() ?? []).flatMap((bot) =>
+      named.has(bot.id) ? botWorkspaceKeys(bot).slice(1) : []
     )
   )
   const byBot = new Map<string, AgentWorkerWorkspace[]>()
@@ -94,7 +100,7 @@ export function collectAgentWorkerWorkspaces(
   ]
   for (const [key, row] of rows) {
     const home = homeOf(key, row)
-    const botId = home && home !== key ? botByHome.get(home) : undefined
+    const botId = home && home !== key && !workFolders.has(key) ? botByHome.get(home) : undefined
     if (botId) {
       const taskId = lineage[key]?.taskId
       byBot.set(botId, [...(byBot.get(botId) ?? []), { key, ...(taskId ? { taskId } : {}) }])

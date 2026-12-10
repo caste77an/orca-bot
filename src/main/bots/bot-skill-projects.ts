@@ -19,7 +19,7 @@ import type {
 } from '../native-chat/native-chat-skill-roots'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { retireAtRestCommandContext } from '../native-chat/agent-session-wire/options/at-rest-command-context'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceKeys } from '../../shared/bots/bot-homes'
 
 /** Where a project keeps skills for every agent, then Claude's own folder. */
 const SKILL_FOLDERS = ['.agents', '.claude'] as const
@@ -251,7 +251,7 @@ export async function linkedSkillProjects(
 /** The bot's links changed: its open chats load the skills before their next turn, and its resting
  *  chats' and item comments' `/` menus reread them. */
 export function relinkBotSkills(
-  bot: Pick<Bot, 'id' | 'skillProjects' | 'folderWorkspaceId'>,
+  bot: Pick<Bot, 'id' | 'skillProjects' | 'folderWorkspaceId' | 'workFolderWorkspaceIds'>,
   repos: readonly Repo[],
   disabledSkills?: ReadonlySet<string>
 ): Promise<void> {
@@ -267,7 +267,7 @@ export function relinkBotSkills(
       const { clearSkillDiscoveryCaches } =
         await import('../skills/discovery/skill-discovery-target')
       clearSkillDiscoveryCaches()
-      retireAtRestCommandContext(folderWorkspaceKey(bot.folderWorkspaceId))
+      botWorkspaceKeys(bot).forEach((key) => retireAtRestCommandContext(key))
     })
 }
 

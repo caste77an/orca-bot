@@ -18,6 +18,7 @@ import { readPairedHandedAgents } from './bot-paired-handed-agents'
 import type { BotHandedAgentObservation } from '../../shared/bots/bot-activity-handed-agents'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceKeys } from '../../shared/bots/bot-homes'
 import { latestLiveAgentStatusRowsByPaneKey } from '../../shared/agent-status/live-agent-status-rows'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { BotUpNext } from '../../shared/bots/bot-look-around'
@@ -175,11 +176,13 @@ export async function readBotActivity(
   }
   const workspaceId = folderWorkspaceKey(bot.folderWorkspaceId)
   const links = host.externalConversations(bot.folderWorkspaceId)
-  const sessions = (await host.chatTabs(workspaceId)).map((tab) => ({
-    paneKey: chatPaneKey(tab.sessionId),
-    sessionId: tab.sessionId,
-    label: tab.title
-  }))
+  const sessions = (await Promise.all(botWorkspaceKeys(bot).map((key) => host.chatTabs(key))))
+    .flat()
+    .map((tab) => ({
+      paneKey: chatPaneKey(tab.sessionId),
+      sessionId: tab.sessionId,
+      label: tab.title
+    }))
   // Taken before the automations are read, so a wait saved before it is in them unless it ended.
   const readAt = Date.now()
   const automations = host

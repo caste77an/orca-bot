@@ -4,7 +4,7 @@ import {
   isOrcaSessionId
 } from '../../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../../shared/bot-types'
-import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceKeys } from '../../../shared/bots/bot-homes'
 import { readWorkerTerminalHostScope } from '../../../shared/orchestration/workers/worker-terminal-host-scope'
 import { WORKER_SETTLED_STATES } from '../../runtime/orchestration/terminal-authority/release/worker-terminal-ownership'
 import type { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
@@ -73,7 +73,7 @@ const SETTLED_DISPATCH_CONTEXT_STATUSES = new Set([
 type BotOrchestrationSnapshotArgs = {
   getOrchestrationDb: () => OrchestrationDb | null
   worktreeIds: readonly string[]
-  bots: readonly Pick<Bot, 'folderWorkspaceId'>[] | ReadonlySet<string>
+  bots: readonly Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds'>[] | ReadonlySet<string>
   records?: AgentSessionRecordReader | null
 }
 
@@ -193,9 +193,7 @@ function aggregateBotOrchestrationRows(
   }
 
   const botHomeKeys =
-    'has' in bots
-      ? bots
-      : new Set<string>(bots.map((bot) => folderWorkspaceKey(bot.folderWorkspaceId)))
+    'has' in bots ? bots : new Set<string>(bots.flatMap((bot) => botWorkspaceKeys(bot)))
   const isBotSession = (sessionId: string | null | undefined): boolean => {
     if (!sessionId || botHomeKeys.size === 0 || !records) {
       return false

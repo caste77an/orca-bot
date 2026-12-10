@@ -93,7 +93,7 @@ export class BotHomeRecords {
   }
 
   recordsIn(
-    workspaceId: string,
+    workspaceIds: readonly string[],
     reader: AgentSessionRecordReader | null
   ): AgentSessionConversationView[] {
     if (!reader) {
@@ -103,10 +103,12 @@ export class BotHomeRecords {
       // A reader that can't say its commits is read whole, as before the index.
       return reader.listRecords()
     }
-    return [...this.idsIn(workspaceId)].flatMap((id) => {
-      const record = reader.getRecord(id)
-      return record ? [record] : []
-    })
+    return workspaceIds.flatMap((workspaceId) =>
+      [...this.idsIn(workspaceId)].flatMap((id) => {
+        const record = reader.getRecord(id)
+        return record ? [record] : []
+      })
+    )
   }
 
   workspaceOfSession(sessionId: string): string | undefined {

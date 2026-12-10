@@ -12,7 +12,7 @@ import {
 } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { splitWorktreeId } from '../../../shared/worktree/id'
 import type { RuntimeWorktreePsSummary } from '../../../shared/worktree/catalog/runtime-worktree-contracts'
-import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { botWorkspaceKeys } from '../../../shared/bots/bot-homes'
 import { loadedBotGroupHomeFolderIds } from '../../bots/bot-group-runtime'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
 import {
@@ -188,7 +188,7 @@ export async function collectBotCleanupPreGitContext(args: {
     : { status: 'absent' as const }
   // Read after the await so a bot or automation created during the orchestration read is seen.
   const bots = readBots()
-  const botHomeKeys = new Set<string>(bots.map((bot) => folderWorkspaceKey(bot.folderWorkspaceId)))
+  const botHomeKeys = new Set<string>(bots.flatMap((bot) => botWorkspaceKeys(bot)))
   const automationIndex = args.readAutomationIndex
     ? args.readAutomationIndex()
     : buildBotAutomationIndex(store)
