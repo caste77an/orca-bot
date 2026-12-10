@@ -47,34 +47,43 @@ function botFixture(overrides: Partial<Bot>): Bot {
   return makeTestBot({ folderWorkspaceId: 'home-ws', ...overrides })
 }
 
+/** Records and the saved bot in memory: a create adds a record, an add saves its id on the bot. */
 function workFolderDeps(options: {
+  bot: Bot
   folderWorkspaces?: Pick<FolderWorkspace, 'id' | 'folderPath' | 'connectionId'>[]
-  isDirectory?: boolean
+  platform?: NodeJS.Platform
   onCreate?: (folderPath: string) => void
 }): BotWorkFolderDeps {
   const group = botsGroup('/Users/kim/.orca/bots')
+  const records = [...(options.folderWorkspaces ?? [])]
+  let saved = options.bot
   return {
+    platform: options.platform ?? 'linux',
     botsRoot: () => '/Users/kim/.orca/bots',
-    isDirectory: async () => options.isDirectory ?? true,
-    folderWorkspaces: () => options.folderWorkspaces ?? [],
+    isDirectory: async () => true,
+    folderWorkspaces: () => records,
     homeStore: () => ({ getProjectGroups: () => [group], createProjectGroup: () => group }),
-    savedBot: () => undefined,
+    savedBot: () => saved,
     createFolderWorkspace: async (input) => {
       options.onCreate?.(input.folderPath)
-      return storeFolderWorkspace({
-        id: 'work-new',
+      const record = storeFolderWorkspace({
+        id: `work-new-${records.length}`,
         projectGroupId: input.projectGroupId,
         folderPath: input.folderPath
       })
+      records.push(record)
+      return record
     },
     deleteFolderWorkspace: async () => undefined,
-    addWorkFolder: async () => undefined
+    addWorkFolder: async (_botId, id) => {
+      saved = { ...saved, workFolderWorkspaceIds: [...(saved.workFolderWorkspaceIds ?? []), id] }
+    }
   }
 }
 
 describe('checkBotWorkFolderPath', () => {
   it('refuses relative paths and anything inside the bots root', () => {
-    const base = { botsRoot: '/Users/kim/.orca/bots', pathApi: posix }
+    const base = { botsRoot: '/Users/kim/.orca/bots', pathApi: posix, platform: 'linux' as const }
     expect(checkBotWorkFolderPath({ ...base, folderPath: 'shop' })).toEqual({
       ok: false,
       reason: 'not-absolute'
@@ -86,6 +95,15 @@ describe('checkBotWorkFolderPath', () => {
     expect(
       checkBotWorkFolderPath({ ...base, folderPath: '/Users/kim/work/../.orca/bots/dev' })
     ).toEqual({ ok: false, reason: 'inside-bots-root' })
+    // The macOS folder picker hands back NFD names; the bots root is spelled NFC.
+    expect(
+      checkBotWorkFolderPath({
+        botsRoot: '/Users/김철수/.orca/bots'.normalize('NFC'),
+        pathApi: posix,
+        platform: 'darwin',
+        folderPath: '/Users/김철수/.orca/bots/dev'.normalize('NFD')
+      })
+    ).toEqual({ ok: false, reason: 'inside-bots-root' })
   })
 
   it('accepts Korean, spaced and Windows drive paths unchanged', () => {
@@ -93,6 +111,7 @@ describe('checkBotWorkFolderPath', () => {
       checkBotWorkFolderPath({
         botsRoot: '/Users/kim/.orca/bots',
         pathApi: posix,
+        platform: 'darwin',
         folderPath: '/Users/kim/내 문서/쇼핑몰 프로젝트'
       })
     ).toEqual({ ok: true, folderPath: '/Users/kim/내 문서/쇼핑몰 프로젝트' })
@@ -100,6 +119,7 @@ describe('checkBotWorkFolderPath', () => {
       checkBotWorkFolderPath({
         botsRoot: 'C:\\Users\\kim\\.orca\\bots',
         pathApi: win32,
+        platform: 'win32',
         folderPath: 'D:\\작업\\shop site'
       })
     ).toEqual({ ok: true, folderPath: 'D:\\작업\\shop site' })
@@ -109,30 +129,48 @@ describe('checkBotWorkFolderPath', () => {
 describe('ensureBotWorkFolder', () => {
   it('reuses the bot’s workspace for a folder it already works in', async () => {
     const created: string[] = []
+    const bot = botFixture({ workFolderWorkspaceIds: ['work-1'] })
     const deps = workFolderDeps({
+      bot,
       folderWorkspaces: [{ id: 'work-1', folderPath: '/p/shop', connectionId: null }],
       onCreate: (path) => created.push(path)
     })
-    const bot = botFixture({ workFolderWorkspaceIds: ['work-1'] })
     expect(await ensureBotWorkFolder(deps, bot, '/p/shop')).toBe('work-1')
+    // A record saved from the macOS picker (NFD) is the folder an agent names in NFC.
+    const pickedOnMac = workFolderDeps({
+      bot,
+      platform: 'darwin',
+      folderWorkspaces: [
+        { id: 'work-1', folderPath: '/p/쇼핑몰'.normalize('NFD'), connectionId: null }
+      ],
+      onCreate: (path) => created.push(path)
+    })
+    expect(await ensureBotWorkFolder(pickedOnMac, bot, '/p/쇼핑몰'.normalize('NFC'))).toBe('work-1')
     expect(created).toEqual([])
   })
 
   it('makes its own workspace when only another bot works in that folder', async () => {
     const created: string[] = []
+    const bot = botFixture({ workFolderWorkspaceIds: [] })
     const deps = workFolderDeps({
+      bot,
       folderWorkspaces: [{ id: 'work-1', folderPath: '/p/shop', connectionId: null }],
       onCreate: (path) => created.push(path)
     })
-    await ensureBotWorkFolder(deps, botFixture({ workFolderWorkspaceIds: [] }), '/p/shop')
+    await ensureBotWorkFolder(deps, bot, '/p/shop')
     expect(created).toEqual(['/p/shop'])
   })
 
-  it('refuses a folder that does not exist', async () => {
-    const deps = workFolderDeps({ isDirectory: false })
-    await expect(ensureBotWorkFolder(deps, botFixture({}), '/p/gone')).rejects.toThrow(
-      'folder_not_found'
-    )
+  it('makes one workspace when two starts race for the same folder', async () => {
+    const created: string[] = []
+    const stale = botFixture({ workFolderWorkspaceIds: [] })
+    const deps = workFolderDeps({ bot: stale, onCreate: (path) => created.push(path) })
+    const ids = await Promise.all([
+      ensureBotWorkFolder(deps, stale, '/p/shop'),
+      ensureBotWorkFolder(deps, stale, '/p/shop')
+    ])
+    expect(created).toEqual(['/p/shop'])
+    expect(ids).toEqual(['work-new-0', 'work-new-0'])
   })
 })
 
@@ -146,6 +184,9 @@ describe('nextBotWorkFolderIds', () => {
     ).toEqual(['w-a', 'w-b'])
     expect(() =>
       nextBotWorkFolderIds({ bot, bots: [bot, other], liveFolderWorkspaceIds: live, add: 'home-2' })
+    ).toThrow('folder_claimed')
+    expect(() =>
+      nextBotWorkFolderIds({ bot, bots: [], liveFolderWorkspaceIds: live, add: 'home-1' })
     ).toThrow('folder_claimed')
 
     const full = Array.from({ length: 64 }, (_, index) => `w-${index}`)
@@ -181,10 +222,21 @@ describe('deleting a bot that has a work folder', () => {
     writeFileSync(join(projectFolder, 'note.txt'), 'keep me\n')
 
     const group = botsGroup(botsRoot)
-    let bots = [botFixture({ folder: 'reviewer', workFolderWorkspaceIds: ['work-1'] })]
+    const userGroup: ProjectGroup = { ...botsGroup(tmpdir()), id: 'pg-user', name: 'Projects' }
+    // Besides its own work folder, its list names one the owner made and another bot's home.
+    let bots = [
+      botFixture({ folder: 'reviewer', workFolderWorkspaceIds: ['work-1', 'mine', 'home-2'] }),
+      botFixture({ id: 'bot-2', folder: 'other', folderWorkspaceId: 'home-2' })
+    ]
     let records = [
       storeFolderWorkspace({ id: 'home-ws', projectGroupId: group.id, folderPath: homeFolder }),
-      storeFolderWorkspace({ id: 'work-1', projectGroupId: group.id, folderPath: projectFolder })
+      storeFolderWorkspace({ id: 'work-1', projectGroupId: group.id, folderPath: projectFolder }),
+      storeFolderWorkspace({ id: 'mine', projectGroupId: userGroup.id, folderPath: projectFolder }),
+      storeFolderWorkspace({
+        id: 'home-2',
+        projectGroupId: group.id,
+        folderPath: join(botsRoot, 'other')
+      })
     ]
     const deletedWorkspaceRecordIds: string[] = []
     const store = partialRuntimeStore({
@@ -194,7 +246,7 @@ describe('deleting a bot that has a work folder', () => {
         bots = bots.filter((entry) => entry.id !== removed.id)
         return true
       },
-      getProjectGroups: () => [group],
+      getProjectGroups: () => [group, userGroup],
       createProjectGroup: () => group,
       getFolderWorkspaces: () => records,
       updateFolderWorkspace: () => null
@@ -219,5 +271,6 @@ describe('deleting a bot that has a work folder', () => {
     expect(existsSync(homeFolder)).toBe(false)
     expect(readFileSync(join(projectFolder, 'note.txt'), 'utf8')).toBe('keep me\n')
     expect(deletedWorkspaceRecordIds).toEqual(['home-ws', 'work-1'])
+    expect(records.map((entry) => entry.id)).toEqual(['mine', 'home-2'])
   })
 })

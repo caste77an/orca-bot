@@ -2,7 +2,9 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { Bot } from '../../shared/bot-types'
+import { BOT_MAX_WORK_FOLDERS } from '../../shared/bots/bot-record-schemas'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import { normalizeRuntimePathForLocalPlatform } from '../../shared/file-access/cross-platform-path'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { type BotStore, requireBotStore } from './bot-controller-store'
@@ -10,11 +12,11 @@ import { botsRootFolder, isBotsProjectGroup } from './bot-home'
 import { botsHomeCreateInput, type BotsHomeCreateInput, type HomeStore } from './bot-home-workspace'
 import { checkBotWorkFolderPath } from './bot-work-folder-path'
 
-const MAX_WORK_FOLDERS = 64
-
 type WorkFolderOwner = Pick<Bot, 'id' | 'folderWorkspaceId' | 'workFolderWorkspaceIds'>
 
 export type BotWorkFolderDeps = {
+  /** Picks how folder paths compare: macOS folds Unicode forms, Windows folds path syntax. */
+  platform: NodeJS.Platform
   botsRoot: () => string
   isDirectory: (path: string) => Promise<boolean>
   folderWorkspaces: () => readonly Pick<FolderWorkspace, 'id' | 'folderPath' | 'connectionId'>[]
@@ -30,14 +32,18 @@ export type BotWorkFolderDeps = {
 
 const workFolderQueues = new Map<string, Promise<void>>()
 
-/** The bot's workspace for `folderPath`, made the first time it works there. Only the bot's own
- *  records are reused: another bot's, or one the owner made, keeps its own lineage. */
+/** The bot's own workspace for `folderPath`, made on first use; another bot's or the owner's is never adopted. */
 export async function ensureBotWorkFolder(
   deps: BotWorkFolderDeps,
   bot: Bot,
   folderPath: string
 ): Promise<string> {
-  const checked = checkBotWorkFolderPath({ folderPath, botsRoot: deps.botsRoot(), pathApi: path })
+  const checked = checkBotWorkFolderPath({
+    folderPath,
+    botsRoot: deps.botsRoot(),
+    pathApi: path,
+    platform: deps.platform
+  })
   if (!checked.ok) {
     throw new Error(
       checked.reason === 'not-absolute' ? 'folder_not_absolute' : 'folder_inside_bots_root'
@@ -48,11 +54,19 @@ export async function ensureBotWorkFolder(
   }
   return runKeyedSerializedOperation(workFolderQueues, bot.id, async () => {
     // Read again in the queue: an earlier call may have added this folder since `bot` was read.
-    const listed = (deps.savedBot(bot.id) ?? bot).workFolderWorkspaceIds ?? []
+    const saved = deps.savedBot(bot.id)
+    if (!saved) {
+      throw new Error('bot_not_found')
+    }
+    const listed = saved.workFolderWorkspaceIds ?? []
+    // Comparison keys only: the record keeps the path exactly as given.
+    const key = (value: string) =>
+      normalizeRuntimePathForLocalPlatform(path.resolve(value), deps.platform)
     const target = path.resolve(folderPath)
+    const targetKey = key(folderPath)
     const existing = deps
       .folderWorkspaces()
-      .find((entry) => listed.includes(entry.id) && path.resolve(entry.folderPath) === target)
+      .find((entry) => listed.includes(entry.id) && key(entry.folderPath) === targetKey)
     if (existing) {
       if (existing.connectionId) {
         throw new Error('folder_not_local')
@@ -78,8 +92,7 @@ export async function ensureBotWorkFolder(
   })
 }
 
-/** The bot's work-folder list with `add`; throws folder_claimed for any bot's home or another bot's
- *  work folder, folder_limit when even dropping records that are gone leaves no room. */
+/** The list with `add`; folder_claimed for any bot's home or another's work folder, else folder_limit when full. */
 export function nextBotWorkFolderIds(input: {
   bot: WorkFolderOwner
   bots: readonly WorkFolderOwner[]
@@ -92,6 +105,7 @@ export function nextBotWorkFolderIds(input: {
     return [...listed]
   }
   if (
+    add === bot.folderWorkspaceId ||
     bots.some(
       (entry) =>
         entry.folderWorkspaceId === add ||
@@ -101,17 +115,16 @@ export function nextBotWorkFolderIds(input: {
     throw new Error('folder_claimed')
   }
   let next = [...listed, add]
-  if (next.length > MAX_WORK_FOLDERS) {
+  if (next.length > BOT_MAX_WORK_FOLDERS) {
     next = next.filter((id) => id === add || liveFolderWorkspaceIds.has(id))
   }
-  if (next.length > MAX_WORK_FOLDERS) {
+  if (next.length > BOT_MAX_WORK_FOLDERS) {
     throw new Error('folder_limit')
   }
   return next
 }
 
-/** The work-folder records a bot's delete may remove: ones in the Bots group that no other bot
- *  has as its home or work folder. */
+/** Work-folder records a bot's delete may remove: in the Bots group, and no other bot's home or work folder. */
 export function removableBotWorkFolders(
   store: Pick<
     BotStore,
@@ -142,6 +155,7 @@ export function removableBotWorkFolders(
 export function runtimeBotWorkFolders(runtime: OrcaRuntimeService): BotWorkFolderDeps {
   const store = () => requireBotStore(runtime.requireStore())
   return {
+    platform: process.platform,
     botsRoot: () => botsRootFolder(),
     isDirectory: (folderPath) =>
       stat(folderPath).then(

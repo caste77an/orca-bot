@@ -122,6 +122,8 @@ export const BOT_MAX_CONNECTOR_WORKSPACES = 8
 /** At most 7 Discord servers fit in the 8-row cap because the discord.com DM row takes 1 slot. */
 export const BOT_MAX_DISCORD_SERVERS = BOT_MAX_CONNECTOR_WORKSPACES - 1
 export const BOT_MAX_SKILL_PROJECTS = 20
+/** A longer stored list is dropped whole on read, so writers must stay within it. */
+export const BOT_MAX_WORK_FOLDERS = 64
 const BotSlackLinkSchema = lazyZodSchema(() => BotSlackAppSchema.extend(createBotLinkOwner()))
 const BotLinearLinkSchema = lazyZodSchema(() => BotLinearSchema.extend(createBotLinkOwner()))
 const BotDiscordLinkSchema = lazyZodSchema(() =>
@@ -147,7 +149,11 @@ export const BotSchema = lazyZodSchema(() =>
     /** The bot's home folder workspace, in the hidden Bots project group. */
     folderWorkspaceId: z.string().min(1),
     /** Folder workspaces of the user's own project folders this bot also works in; its chats there are its own. */
-    workFolderWorkspaceIds: z.array(z.string().min(1)).max(64).optional().catch(undefined),
+    workFolderWorkspaceIds: z
+      .array(z.string().min(1))
+      .max(BOT_MAX_WORK_FOLDERS)
+      .optional()
+      .catch(undefined),
     agent: z.enum(BOT_AGENTS),
     avatar: z.string().nullable(),
     /** The mascot's tile color; absent or null, its own sky blue. Older hosts drop it. */
