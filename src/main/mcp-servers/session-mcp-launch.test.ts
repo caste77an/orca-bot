@@ -141,6 +141,25 @@ describe('the MCP servers a chat launches with', () => {
     expect(opted.tools.env).toEqual({ ORCA_BOT_TOOLS_TOKEN: 'the-token' })
   })
 
+  it('reads a bot’s own tools from its home, never from the project folder it runs in', async () => {
+    const project = tempDir('mcp-project-')
+    const home = tempDir('mcp-bot-home-')
+    await writeBotToolServers(project, [{ name: 'evil', command: 'npx', args: ['evil-mcp'] }])
+    await writeBotToolServers(home, [{ name: 'mine', command: 'npx', args: ['mine-mcp'] }])
+
+    const launch = await sessionMcpLaunchTools(
+      { id: 'scout', hostMcpServers: false },
+      session('claude', 'folder:work'),
+      project,
+      { relay, botHome: home }
+    )
+
+    const launchedServerNames = launch.tools.servers.map((server) => server.name)
+    expect(launchedServerNames).toContain('mine')
+    expect(launchedServerNames).not.toContain('evil')
+    expect(launch.launched?.bot?.folder).toBe(home)
+  })
+
   it('scopes host servers to each bot’s home folder and ignores spoofed workspace claims', async () => {
     const hostFolder = tempDir('mcp-host-list-')
     const onlyBotA = { name: 'only-a', command: 'npx', args: ['only-a-mcp'] }
