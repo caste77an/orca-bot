@@ -176,6 +176,7 @@ export function codexStructuredLaunchPart(
       })
     }
     const linkedSkills = await basis.linkedSkills()
+    const extraWritableRoots = (await basis.extraWritableRoots?.()) ?? []
     const developerInstructions = await basis.instructions(
       linkedSkillsSection(linkedSkills.projects, [])
     )
@@ -249,6 +250,7 @@ export function codexStructuredLaunchPart(
                 )
             }
           : {}),
+        ...(extraWritableRoots.length > 0 ? { extraWritableRoots } : {}),
         ...(threadConfig ? { threadConfig } : {}),
         ...(basis.readOnly && threadConfig ? { readOnly: basis.readOnly } : {}),
         ...(basis.toolFree ? { ephemeral: true as const } : {})

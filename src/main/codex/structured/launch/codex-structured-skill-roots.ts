@@ -96,7 +96,7 @@ function writableRootsOf(response: unknown): string[] | null {
  *  `configRead` is the answer itself, for other setup that needs the same read. */
 async function writableRootsConfig(
   connection: CodexVisualsConnection,
-  input: { cwd: string; folder: string },
+  input: { cwd: string; folders: string[] },
   report: (message: string, error: unknown) => void
 ): Promise<{ threadConfig: Record<string, unknown> | null; configRead?: unknown }> {
   let configRead: unknown
@@ -116,7 +116,7 @@ async function writableRootsConfig(
     return { threadConfig: null, configRead }
   }
   return {
-    threadConfig: { [WRITABLE_ROOTS_KEY]: [...new Set([...roots, input.folder])] },
+    threadConfig: { [WRITABLE_ROOTS_KEY]: [...new Set([...roots, ...input.folders])] },
     configRead
   }
 }
@@ -125,6 +125,8 @@ type CodexSkillRootsLaunch = {
   cwd: string
   visuals?: NativeChatVisualsLaunch | null
   linkedSkillsRoot?: string
+  /** Folders beside the chat's own the agent may also write to (a bot's home), after visuals'. */
+  extraWritableRoots?: string[]
   permissionPolicy?: CodexStructuredPermissionPolicy
 }
 
@@ -143,7 +145,8 @@ export async function prepareCodexThreadSkills(
     ...(visuals ? { visualsSkillsRoot: visuals.skill.skillsRoot } : {}),
     ...(launch.linkedSkillsRoot ? { linkedSkillsRoot: launch.linkedSkillsRoot } : {})
   })
-  if (roots.length === 0) {
+  const folders = [...(visuals ? [visuals.folder] : []), ...(launch.extraWritableRoots ?? [])]
+  if (roots.length === 0 && folders.length === 0) {
     return { threadConfig: null, rootsTaken: false }
   }
   const report = (message: string, error: unknown): void =>
@@ -153,10 +156,11 @@ export async function prepareCodexThreadSkills(
       ...(error === null ? {} : { error })
     })
   const [rootsTaken, writable] = await Promise.all([
-    setSkillRoots(connection, roots, report),
-    !visuals || launch.permissionPolicy?.sandbox === 'danger-full-access'
+    // An empty list would replace the process's roots with none.
+    roots.length > 0 && setSkillRoots(connection, roots, report),
+    folders.length === 0 || launch.permissionPolicy?.sandbox === 'danger-full-access'
       ? { threadConfig: null }
-      : writableRootsConfig(connection, { cwd: launch.cwd, folder: visuals.folder }, report)
+      : writableRootsConfig(connection, { cwd: launch.cwd, folders }, report)
   ])
   return { ...writable, rootsTaken }
 }

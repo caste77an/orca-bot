@@ -13,6 +13,8 @@ export type CodexBotLaunchOptions = {
   /** The bot's linked-skills folder, an extra root Codex rereads as Orca updates it;
    *  developerInstructions says how to use its skills. */
   linkedSkillsRoot?: string
+  /** The bot's home, in one of its work folders: the agent may write there too. */
+  extraWritableRoots?: string[]
   /** Codex turned the roots down, so the bot's turns list the skills, with paths, instead. */
   linkedSkillsRefused?: () => void
 }

@@ -169,6 +169,8 @@ export type CodexSession = Pick<CodexBotLaunchOptions, 'readOnly' | 'ephemeral'>
     launchSandboxIntact: boolean
     cwd: string
     visualsFolder?: string
+    /** The launch's extra writable folders (a bot's home), kept when Auto rebuilds the sandbox. */
+    extraWritableRoots?: string[]
     preparedMode?: AgentChatPermissionChoice
     preparedAuto?: CodexSandboxPolicy
   }

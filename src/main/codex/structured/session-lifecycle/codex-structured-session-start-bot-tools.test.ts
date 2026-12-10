@@ -135,7 +135,9 @@ describe('a native chat Codex start with a bot’s tools', () => {
       }
       return undefined
     })
-    const { start, openInput, warn } = context(server.connection, null)
+    const { start, openInput, warn } = context(server.connection, null, {
+      extraWritableRoots: ['/bot-home']
+    })
     const opening = openCodexStructuredSession(start, openInput)
     try {
       await vi.waitFor(() => {
@@ -149,7 +151,7 @@ describe('a native chat Codex start with a bot’s tools', () => {
     expect(openedWith(server.calls).map(({ params }) => params?.config)).toEqual([
       {
         web_search: 'live',
-        'sandbox_workspace_write.writable_roots': ['/owner', '/scratch'],
+        'sandbox_workspace_write.writable_roots': ['/owner', '/scratch', '/bot-home'],
         'shell_environment_policy.set.ORCA_CHAT_SCRATCH_DIR': '/scratch'
       }
     ])

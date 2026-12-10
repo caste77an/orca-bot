@@ -67,6 +67,8 @@ export type StructuredAgentLaunchSources = {
   ) => Promise<SessionMcpTools>
   /** A bot's linked-skills folder and the projects in it, scanned for this launch; absent: none. */
   resolveLinkedSkills?: (record: AgentSessionRecord) => Promise<LinkedSkills>
+  /** Extra folders the agent may write to (a bot's home, in its work folder); absent: none. */
+  resolveExtraWritableRoots?: (record: AgentSessionRecord) => Promise<string[]>
   /** A bot's own skill folders (skills/<name> in its home), for an agent to load directly; absent: none. */
   resolveOwnSkills?: (record: AgentSessionRecord) => Promise<readonly string[]>
   /** The agent loaded fewer linked skills than its instructions said; this section replaces it. */
@@ -92,6 +94,8 @@ export type StructuredAgentLaunchBasis = {
   toolServers(relays?: boolean): Promise<SessionMcpTools>
   /** The bot's linked-skills folder the chat loads beside the agent's own; none for any other chat. */
   linkedSkills(): Promise<LinkedSkills>
+  /** The extra folders the agent may write to; none for a read-only session. Absent: none. */
+  extraWritableRoots?: () => Promise<string[]>
   /** The bot's own skill folders; none for any other chat. */
   ownSkills(): Promise<readonly string[]>
   /** After launch, when the agent turned the linked skill roots down. */
@@ -226,6 +230,10 @@ async function composedPart<L>(
         ? NO_LINKED_SKILLS
         : ((await sources.resolveLinkedSkills?.(record)) ?? NO_LINKED_SKILLS)
     ),
+    // A read-only session gets no extra place it could write, as it gets no visuals folder.
+    extraWritableRoots: once(async () =>
+      readOnly ? [] : ((await sources.resolveExtraWritableRoots?.(record)) ?? [])
+    ),
     ownSkills: once(async () =>
       toolFree ? [] : ((await sources.resolveOwnSkills?.(record)) ?? [])
     ),
@@ -332,6 +340,9 @@ export function structuredAgentLaunchSources(
     ...(deps.prepareSessionLaunch ? { prepareLaunch: deps.prepareSessionLaunch } : {}),
     ...(deps.resolveSessionLinkedSkills
       ? { resolveLinkedSkills: deps.resolveSessionLinkedSkills }
+      : {}),
+    ...(deps.resolveSessionExtraWritableRoots
+      ? { resolveExtraWritableRoots: deps.resolveSessionExtraWritableRoots }
       : {}),
     ...(deps.resolveSessionOwnSkills ? { resolveOwnSkills: deps.resolveSessionOwnSkills } : {}),
     ...(deps.reportSessionLinkedSkills

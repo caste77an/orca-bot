@@ -5,6 +5,9 @@ import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import { botLinkedSkillsFolder } from '../bots/bot-skill-projects'
 import { mergeBotEffectiveSkillRepoIds } from '../bots/bot-project-runtime-env'
 import { botStructuredSessionWiring, type WiredBot } from '../bots/bot-structured-session-wiring'
+import { botExtraWritableRoots } from '../bots/bot-extra-writable-roots'
+import { botHomeFolder } from '../bots/bot-home'
+import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { botChatJournal } from '../bots/bot-chat-reads'
 import type { RuntimeStore } from './construction/runtime-store-contract'
 import type { AdmittedMessage } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
@@ -68,6 +71,14 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
         clientName: (installationId) => listeningClients(this, installationId)[0]?.name ?? null,
         scrubToolSecrets: (bot) => this.scrubBotToolSecrets(bot)
       }),
+      // Beside the wiring, at its line budget; the same home-or-work-folder lookup as its botOfRecord.
+      resolveSessionExtraWritableRoots: async (record: AgentSessionRecord) => {
+        const workspaceId = record.location.workspaceId
+        const bot = this.wiredBotLookup.byHome(workspaceId)
+        return bot
+          ? botExtraWritableRoots({ bot, workspaceId, home: () => botHomeFolder(bot) })
+          : []
+      },
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),
       onMessageAdmitted: (message: AdmittedMessage) => this.onChatMessageAdmitted(message),

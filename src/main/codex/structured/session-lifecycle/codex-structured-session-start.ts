@@ -226,7 +226,8 @@ export async function openCodexStructuredSession(
       ...(opened.sandbox ? { acquiredSandbox: opened.sandbox } : {}),
       launchSandboxIntact: true,
       cwd: launch.cwd,
-      ...(launch.visuals ? { visualsFolder: launch.visuals.folder } : {})
+      ...(launch.visuals ? { visualsFolder: launch.visuals.folder } : {}),
+      ...(launch.extraWritableRoots ? { extraWritableRoots: launch.extraWritableRoots } : {})
     },
     // A kept turn still running is Stop's to interrupt, as when it started live.
     activeTurnIds: new Set(

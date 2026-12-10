@@ -101,6 +101,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   ) => Promise<SessionMcpTools>
   /** See `StructuredAgentLaunchSources.resolveLinkedSkills`. */
   resolveSessionLinkedSkills?: (record: AgentSessionRecord) => Promise<LinkedSkills>
+  /** See `StructuredAgentLaunchSources.resolveExtraWritableRoots`. */
+  resolveSessionExtraWritableRoots?: (record: AgentSessionRecord) => Promise<string[]>
   /** See `StructuredAgentLaunchSources.resolveOwnSkills`. */
   resolveSessionOwnSkills?: (record: AgentSessionRecord) => Promise<readonly string[]>
   /** The chat's bot folder brought up to date, as a launch would load it, with no launch
