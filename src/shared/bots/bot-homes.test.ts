@@ -398,4 +398,14 @@ it('finds a bot by its home or a work folder and by nothing else', () => {
   const index = createBotLookupIndex(() => bots as never)
   expect(index.byHome(folderWorkspaceKey('work-1'))?.id).toBe('a')
   expect(index.byHome(folderWorkspaceKey('work-2'))).toBeNull()
+
+  const claiming = [
+    { id: 'a', folderWorkspaceId: 'home-a', workFolderWorkspaceIds: ['home-b', 'home-a'] },
+    { id: 'b', folderWorkspaceId: 'home-b' }
+  ]
+  expect(botOfHomeWorkspace(claiming, folderWorkspaceKey('home-b'))?.id).toBe('b')
+  expect(
+    createBotLookupIndex(() => claiming as never).byHome(folderWorkspaceKey('home-b'))?.id
+  ).toBe('b')
+  expect(isBotWorkFolder(claiming[0], folderWorkspaceKey('home-a'))).toBe(false)
 })

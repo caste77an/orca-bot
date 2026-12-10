@@ -10,7 +10,7 @@ import {
   getFolderWorkspaceChildWorktrees,
   type FolderWorkspaceChildWorktrees
 } from '../folder-workspace-child-worktrees'
-import { folderWorkspaceKey } from '../workspace/identity/workspace-scope'
+import { folderWorkspaceKey, parseWorkspaceKey } from '../workspace/identity/workspace-scope'
 
 type BotHomeWorkspace = Pick<FolderWorkspace, 'id' | 'connectionId' | 'executionHostId'>
 /** A paired server's bots name that server, not `local`, once the phone has read them. */
@@ -32,24 +32,41 @@ export function botWorkspaceKeys(bot: BotWorkspaceOwner): string[] {
   ]
 }
 
-export function botOwnsWorkspace(bot: BotWorkspaceOwner, workspaceId: string): boolean {
-  return botWorkspaceKeys(bot).includes(workspaceId)
+function isHomeKey(bot: Pick<Bot, 'folderWorkspaceId'>, workspaceId: string): boolean {
+  const scope = parseWorkspaceKey(workspaceId)
+  return scope?.type === 'folder' && scope.folderWorkspaceId === bot.folderWorkspaceId
 }
 
 /** A work folder, never the home. */
 export function isBotWorkFolder(
-  bot: Partial<Pick<Bot, 'workFolderWorkspaceIds'>>,
+  bot: Pick<Bot, 'folderWorkspaceId'> & Partial<Pick<Bot, 'workFolderWorkspaceIds'>>,
   workspaceId: string
 ): boolean {
-  return (bot.workFolderWorkspaceIds ?? []).some((id) => folderWorkspaceKey(id) === workspaceId)
+  const scope = parseWorkspaceKey(workspaceId)
+  return (
+    scope?.type === 'folder' &&
+    scope.folderWorkspaceId !== bot.folderWorkspaceId &&
+    (bot.workFolderWorkspaceIds?.includes(scope.folderWorkspaceId) ?? false)
+  )
 }
 
-/** The bot whose home or work folder `workspaceId` is: every chat there is that bot's, and is named by it. */
+export function botOwnsWorkspace(bot: BotWorkspaceOwner, workspaceId: string): boolean {
+  return isHomeKey(bot, workspaceId) || isBotWorkFolder(bot, workspaceId)
+}
+
+/** The bot whose home or work folder `workspaceId` is: every chat there is that bot's, and is named by it. A home beats another bot's work-folder claim. */
 export function botOfHomeWorkspace<B extends BotWorkspaceOwner>(
   bots: readonly B[],
   workspaceId: string | null | undefined
 ): B | null {
-  return workspaceId ? (bots.find((bot) => botOwnsWorkspace(bot, workspaceId)) ?? null) : null
+  if (!workspaceId) {
+    return null
+  }
+  return (
+    bots.find((bot) => isHomeKey(bot, workspaceId)) ??
+    bots.find((bot) => isBotWorkFolder(bot, workspaceId)) ??
+    null
+  )
 }
 
 export function isBotHome(workspace: BotHomeWorkspace, bot: BotHomeOwner): boolean {

@@ -1,6 +1,6 @@
 import type { Bot } from '../bot-types'
 import { botWorkspaceKeys } from './bot-homes'
-import { parseWorkspaceKey } from '../workspace/identity/workspace-scope'
+import { folderWorkspaceKey, parseWorkspaceKey } from '../workspace/identity/workspace-scope'
 
 const immutableBotSnapshots = new WeakSet<object>()
 
@@ -117,12 +117,18 @@ export function createBotLookupIndex<B extends IndexableBot>(
         bot,
         id: bot.id,
         folderWorkspaceId: bot.folderWorkspaceId,
-        workFolderWorkspaceIds: bot.workFolderWorkspaceIds
+        workFolderWorkspaceIds: bot.workFolderWorkspaceIds?.slice()
       })
       if (!byId.has(bot.id)) {
         byId.set(bot.id, bot)
       }
-      for (const key of botWorkspaceKeys(bot)) {
+      const homeKey = folderWorkspaceKey(bot.folderWorkspaceId)
+      if (!byHome.has(homeKey)) {
+        byHome.set(homeKey, bot)
+      }
+    }
+    for (const bot of current) {
+      for (const key of botWorkspaceKeys(bot).slice(1)) {
         if (!byHome.has(key)) {
           byHome.set(key, bot)
         }
