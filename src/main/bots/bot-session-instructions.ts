@@ -52,7 +52,7 @@ export async function botSessionInstructions(
       provider: record.provider
     },
     fs,
-    (bot, files, agent, folder) => {
+    (bot, files, agent, folder, workFolder) => {
       // Unlinking leaves an empty list, so a bot without one never had linked skills to replace.
       neverLinked = bot.skillProjects === undefined
       // `folder` is where its turns reread and rewrite the bot's files: never a work folder.
@@ -63,7 +63,8 @@ export async function botSessionInstructions(
         files,
         startsFresh(record),
         {
-          block: botRulesBlock(agent),
+          // The variant the agent was given, so a rules update resends that one.
+          block: botRulesBlock(agent, workFolder ? { workFolder, home: folder } : undefined),
           name: bot.name,
           delivered: rulesDelivered(record),
           recorded: record.instructionsKey ?? null,

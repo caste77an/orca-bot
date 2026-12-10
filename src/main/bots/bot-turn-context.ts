@@ -5,8 +5,8 @@ import { botMemoryChange, isEmptyBotMemoryChange } from '../../shared/bot-memory
 import {
   type BotMemoryTopics,
   botMemoryTopicsKey,
-  botMemoryTopicsUpdateText,
-  botMemoryUpdateText,
+  botMemoryTopicsUpdateText as topicsUpdateText,
+  botMemoryUpdateText as memoryUpdate,
   botMemoryKnown,
   botSoulUpdateText,
   botTurnFingerprint as fingerprint,
@@ -184,8 +184,8 @@ export function createBotTurnContext(
       const skillsNow = skillsUpdate(entry)
       const rules = firstRun.rules(entry.botId, sessionId)
       const memoryNow =
-        memory !== entry.memory ? botMemoryUpdateText(entry.memoryText, files.memory) : null
-      const topicsNow = entry.topics ? botMemoryTopicsUpdateText(entry.topics, topics) : null
+        memory !== entry.memory ? memoryUpdate(entry.memoryText, files.memory, entry.where) : null
+      const topicsNow = entry.topics ? topicsUpdateText(entry.topics, topics, entry.where) : null
       const others = recent && recent.key !== entry.recentChats ? recent.text : null
       const soulNow = soul !== entry.soul ? botSoulUpdateText(files.soul) : null
       // The row names only a file that differs from what the chat last had, not a resume's resend.

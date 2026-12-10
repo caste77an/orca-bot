@@ -16,6 +16,7 @@ import {
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import type { BotHomeFilesystem } from './bot-home'
 import { quotedBotMemory } from './bot-preamble'
+import { botHomePathShown } from './bot-preamble-work-folder'
 
 /** Bounds on the topic files read each turn and on what is said of them. */
 export const BOT_MEMORY_TOPICS = {
@@ -95,7 +96,12 @@ export function botSoulUpdateText(soul: string | null | undefined): string {
  *  loaded that it lacks, and facts it knows that are gone from the file. The file as a session
  *  loads it instead when that is shorter, the copy is unknown, or any loaded line other than a fact
  *  changed; null when there is nothing it lacks. */
-export function botMemoryUpdateText(had: string | null, now: string | null): string | null {
+export function botMemoryUpdateText(
+  had: string | null,
+  now: string | null,
+  /** The home and where the agent runs: outside the home, MEMORY.md is named by full path. */
+  where?: { home: string; cwd: string }
+): string | null {
   const current = now?.trim() ?? ''
   const loaded = loadedBotMemory(current)
   const facts = had !== null && onlyBotMemoryFactsChanged(had, loaded)
@@ -107,9 +113,10 @@ export function botMemoryUpdateText(had: string | null, now: string | null): str
   if (told && isEmptyBotMemoryChange(told)) {
     return null
   }
+  const file = where && botHomePathShown(where, 'MEMORY.md')
   return told && changedLines(told) <= countBotMemoryLines(loaded)
     ? `${COPY.memoryChange}\n${changeBlock(told)}`
-    : `${COPY.memory}\n\n${quotedBotMemory(current)}`
+    : `${COPY.memory}\n\n${quotedBotMemory(current, undefined, file)}`
 }
 
 /** What the agent has of a topic file: its fingerprint, and its text when short enough to diff. */
@@ -153,9 +160,12 @@ export function botMemoryTopicsKey(topics: BotMemoryTopics): string {
  *  lines, a long one by name; past the size bound, the rest are counted. */
 export function botMemoryTopicsUpdateText(
   had: BotMemoryTopics,
-  now: BotMemoryTopics
+  now: BotMemoryTopics,
+  /** The home and where the agent runs: outside the home, memory/ is named by full path. */
+  where?: { home: string; cwd: string }
 ): string | null {
-  const path = (name: string): string => `memory/${name}`
+  const folder = where ? botHomePathShown(where, 'memory/') : 'memory/'
+  const path = (name: string): string => `${folder}${name}`
   /** Each entry in full, and by name alone for when the full one doesn't fit. */
   const entries: [string, string][] = []
   for (const [name, topic] of now) {
@@ -183,11 +193,12 @@ export function botMemoryTopicsUpdateText(
   if (entries.length === 0) {
     return null
   }
-  const more = (count: number): string => `(${count} more changed; list memory/ to see them)`
+  const more = (count: number): string => `(${count} more changed; list ${folder} to see them)`
+  const heading = COPY.topics.replace('memory/', () => folder)
   // Room kept for the count line, so the notice with it stays within the bound.
   const room = BOT_MEMORY_TOPICS.chars - more(entries.length).length - 1
-  const lines = [COPY.topics]
-  let size = COPY.topics.length
+  const lines = [heading]
+  let size = heading.length
   for (const [index, [full, named]] of entries.entries()) {
     const entry = [full, named].find((text) => size + 1 + text.length <= room)
     if (!entry) {
