@@ -144,7 +144,8 @@ export const BotRoster = lazyZodSchema(() =>
 export const BotSessionStart = lazyZodSchema(() =>
   BotChat.extend({
     agent: z.enum(BOT_AGENTS).optional(),
-    newChatId: z.string().min(1).max(128).optional()
+    newChatId: z.string().min(1).max(128).optional(),
+    folderPath: z.string().min(1).max(4096).optional()
   })
 )
 

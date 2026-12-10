@@ -45,6 +45,7 @@ import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import { botShareScopeOf, emptyChatReusableBy } from '../../../bots/team-share/bot-share-chats'
 import { startBotShareSession } from '../../../bots/team-share/bot-share-session-start'
 import { botShareScopedView } from '../../../bots/team-share/bot-share-scoped-view'
+import { startBotFolderSession } from './bots-session-folder'
 
 /** New Home Chat: from Orca, a script, or the bot's own Home Chat, whatever started its turn. */
 async function newHomeChat(params: BotChatResetParams, context: RpcContext) {
@@ -271,6 +272,11 @@ export const BOT_METHODS = [
         throw new Error('bot_not_found')
       }
       const onAgent = botOnAgent(bot, params.agent)
+      if (params.folderPath !== undefined) {
+        return {
+          sessionId: await startBotFolderSession(context, bot, params.folderPath, params.agent)
+        }
+      }
       const share = botShareScopeOf(context)
       if (share) {
         // A teammate picks from the agents the owner's + menu offers, and no other.

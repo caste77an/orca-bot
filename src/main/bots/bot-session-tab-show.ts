@@ -1,17 +1,17 @@
-// A tab for one of a bot's chats in its home, shown without taking focus.
+// A tab for one of a bot's chats in its home or work folder, shown without taking focus.
 import type { Bot } from '../../shared/bot-types'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { botSessionAgent } from './bot-preamble'
+import { botSessionWorkspaceKey } from './bot-session-workspace'
 
-/** Publishes `sessionId`'s tab in the bot's home, without focus unless `activate`; publishing records it
+/** Publishes `sessionId`'s tab in its home or work folder, without focus unless `activate`; publishing records it
  *  visible, so it lists under the bot and comes back after a restart. A chat that is no one's tab (a
  *  removed teammate's) is not shown. */
 export async function showBotSessionTab(
   runtime: Pick<OrcaRuntimeService, 'publishStructuredAgentSessionTab' | 'chatTabPersonOf'>,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'agent'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'agent'>,
   sessionId: string,
   { activate = false }: { activate?: boolean } = {}
 ): Promise<void> {
@@ -22,7 +22,10 @@ export async function showBotSessionTab(
   }
   return runtime.publishStructuredAgentSessionTab({
     person: chatPerson,
-    workspaceId: folderWorkspaceKey(bot.folderWorkspaceId),
+    workspaceId: botSessionWorkspaceKey(
+      bot,
+      readAgentSessionRecordStore()?.getRecord(sessionId)?.location.workspaceId
+    ),
     sessionId,
     agent: botSessionAgent(
       bot.agent,
@@ -35,7 +38,9 @@ export async function showBotSessionTab(
 export type BotSessionTabHost = {
   deps: {
     store: {
-      getConversation: (sessionId: string) => { provider: string } | null | undefined
+      getConversation: (
+        sessionId: string
+      ) => { provider: string; location?: { workspaceId: string } } | null | undefined
       isSessionTabVisible?: (sessionId: string) => boolean
     }
   }
@@ -51,13 +56,16 @@ export function syncBotSessionTabSnapshot(
     >
   >,
   host: BotSessionTabHost,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'agent'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'agent'>,
   sessionId: string
 ): boolean {
   if (typeof runtime.hasPublishedStructuredAgentSessionTab !== 'function') {
     return true
   }
-  const workspaceId = folderWorkspaceKey(bot.folderWorkspaceId)
+  const workspaceId = botSessionWorkspaceKey(
+    bot,
+    host.deps.store.getConversation(sessionId)?.location?.workspaceId
+  )
   const tabId = host.getSessionTabId?.(sessionId) ?? undefined
   if (runtime.hasPublishedStructuredAgentSessionTab(workspaceId, sessionId, tabId)) {
     return true

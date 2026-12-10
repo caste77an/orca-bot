@@ -11,7 +11,7 @@ import { BotChatOpen, BotChats, BotChatsSeen } from '../../../../shared/rpc-cont
 import { BOT_CHAT_ID_PREFIX } from '../../../../shared/bots/bot-chat-row'
 import { showBotSessionTab } from '../../../bots/bot-session-tab-show'
 import { agentLaunchMovesHostWindow } from './agent-launch/agent-launch-tab-publication'
-import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { botSessionWorkspaceKey } from '../../../bots/bot-session-workspace'
 import { LOOK_AROUND_REFUSAL } from '../../../bots/bot-look-around-policy'
 import {
   formatOrcaSessionAddress,
@@ -141,7 +141,10 @@ const BOT_CHATS_OPEN_METHOD = defineMethod({
     await showBotSessionTab(runtime, bot, chat.sessionId, { activate: focus })
     if (focus) {
       runtime.focusLaunchedChatInHostWindow(
-        folderWorkspaceKey(bot.folderWorkspaceId),
+        botSessionWorkspaceKey(
+          bot,
+          readAgentSessionRecordStore()?.getRecord(chat.sessionId)?.location.workspaceId
+        ),
         chat.sessionId
       )
     }

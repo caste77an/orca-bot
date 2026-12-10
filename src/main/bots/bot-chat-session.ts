@@ -34,7 +34,6 @@ import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-seri
 import type { StructuredAgentSessionCloseOutcome } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import type { BotController } from './bot-controller'
 import {
-  botWorkspaceSelector,
   closeReplacedBotChat,
   dropReplacedChatMail,
   handOverReplacedBotChatRuns,
@@ -44,6 +43,7 @@ export { botOnAgent, botWorkspaceSelector, closeBotSession } from './bot-chat-re
 import type { QueuedCarryHost } from './bot-chat-queued-carry'
 import { botStartOptions } from './bot-start-options'
 import { BotSessionRefusedError } from './bot-session-refused-error'
+import { botSessionSelector } from './bot-session-workspace'
 import {
   showBotSessionTab,
   syncBotSessionTabSnapshot,
@@ -297,7 +297,7 @@ export async function startBotSession(
       expectedRuntimeFence: null,
       payloadFingerprint: ''
     },
-    worktree: botWorkspaceSelector(bot),
+    worktree: botSessionSelector(bot, input.workFolderWorkspaceId),
     agent: bot.agent,
     // Whom it acts for names its tab's person; background work has none.
     person: input.background ? 'no-one' : actsForTabPerson(bot, input.actsFor.actsFor),
