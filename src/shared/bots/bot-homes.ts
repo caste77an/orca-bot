@@ -28,12 +28,11 @@ export type BotHomeOwner = Pick<Bot, 'folderWorkspaceId'> & {
 type BotWorkspaceOwner = Pick<Bot, 'folderWorkspaceId'> &
   Partial<Pick<Bot, 'workFolderWorkspaceIds'>>
 
-/** The home's workspace key first, then each work folder's. */
+/** The home's workspace key first, then each work folder's, each once. */
 export function botWorkspaceKeys(bot: BotWorkspaceOwner): WorkspaceKey[] {
-  return [
-    folderWorkspaceKey(bot.folderWorkspaceId),
-    ...(bot.workFolderWorkspaceIds ?? []).map(folderWorkspaceKey)
-  ]
+  return [...new Set([bot.folderWorkspaceId, ...(bot.workFolderWorkspaceIds ?? [])])].map(
+    folderWorkspaceKey
+  )
 }
 
 function isHomeKey(bot: Pick<Bot, 'folderWorkspaceId'>, workspaceId: string): boolean {

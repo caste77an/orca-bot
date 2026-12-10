@@ -16,6 +16,7 @@ import {
   worktreeWorkspaceKey
 } from '../../../../shared/workspace/identity/workspace-scope'
 import { botOwnerOf } from '../../../bots/bot-workspace-place'
+import { botWorkspaceKeys } from '../../../../shared/bots/bot-homes'
 import { getWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
 import { knownHostInstallationId } from '../../hosts/platform-probe/host-descriptor'
 import { getCanonicalUserDataPath } from '../../../persistence/loading-store/user-data-path'
@@ -250,10 +251,12 @@ function botOwnerLookup(store: RuntimeStore | null, worktrees: readonly Resolved
     return (): { bot?: string; botHome?: true } => ({})
   }
   const botByHome = new Map(bots.map((b) => [folderWorkspaceKey(b.folderWorkspaceId), b.name]))
+  // A work folder is the person's own folder: never listed as one of the bot's workspaces.
+  const workFolders = new Set(bots.flatMap((b) => botWorkspaceKeys(b).slice(1)))
   const homeOf = botHomeLookup(store, worktrees)
   return (key: WorkspaceKey, worktree: BotLookupRow): { bot?: string; botHome?: true } => {
     const home = homeOf(key, worktree)
-    const bot = home ? botByHome.get(home) : undefined
+    const bot = home && (home === key || !workFolders.has(key)) ? botByHome.get(home) : undefined
     return bot ? (home === key ? { bot, botHome: true } : { bot }) : {}
   }
 }
