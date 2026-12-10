@@ -395,7 +395,7 @@ it('finds a bot by its home or a work folder and by nothing else', () => {
   ])
   expect(isBotWorkFolder(bots[0], folderWorkspaceKey('work-1'))).toBe(true)
   expect(isBotWorkFolder(bots[0], folderWorkspaceKey('home-a'))).toBe(false)
-  const index = createBotLookupIndex(() => bots as never)
+  const index = createBotLookupIndex(() => bots)
   expect(index.byHome(folderWorkspaceKey('work-1'))?.id).toBe('a')
   expect(index.byHome(folderWorkspaceKey('work-2'))).toBeNull()
 
@@ -404,8 +404,6 @@ it('finds a bot by its home or a work folder and by nothing else', () => {
     { id: 'b', folderWorkspaceId: 'home-b' }
   ]
   expect(botOfHomeWorkspace(claiming, folderWorkspaceKey('home-b'))?.id).toBe('b')
-  expect(
-    createBotLookupIndex(() => claiming as never).byHome(folderWorkspaceKey('home-b'))?.id
-  ).toBe('b')
+  expect(createBotLookupIndex(() => claiming).byHome(folderWorkspaceKey('home-b'))?.id).toBe('b')
   expect(isBotWorkFolder(claiming[0], folderWorkspaceKey('home-a'))).toBe(false)
 })

@@ -1,6 +1,6 @@
 // A bot's sessions run for the bot, not for a tab: closing one's tab hides it and its agent keeps going.
 import type { Bot } from '../../shared/bot-types'
-import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
+import { botOfHomeWorkspace, isBotWorkFolder } from '../../shared/bots/bot-homes'
 import { areHostBotsEnabled } from './bot-team-policy'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
@@ -20,6 +20,17 @@ export function botOfSession(
 ): Bot | null {
   const workspaceId = host?.deps?.store.getConversation(sessionId)?.location.workspaceId
   return botOfHomeWorkspace(bots.list(), workspaceId)
+}
+
+/** The bot whose home itself a session lives in, never a work folder: all team sharing reaches. */
+export function homeBotOfSession(
+  bots: Pick<BotController, 'list'>,
+  sessionId: string,
+  host: SessionLookup | null = getStructuredAgentSessionHost()
+): Bot | null {
+  const workspaceId = host?.deps?.store.getConversation(sessionId)?.location.workspaceId
+  const bot = botOfHomeWorkspace(bots.list(), workspaceId)
+  return bot && workspaceId && !isBotWorkFolder(bot, workspaceId) ? bot : null
 }
 
 /** Whether a session lives in a bot's home, where a closed tab leaves it running in the bot's Activity. */

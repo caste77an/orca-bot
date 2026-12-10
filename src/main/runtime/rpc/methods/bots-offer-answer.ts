@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/bots/bot-offer-answers'
 import { SHARE_BY_BOT } from '../../../../shared/bots/bot-share-rpc-methods'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
-import { botOfSession } from '../../../bots/bot-session-tabs'
+import { botOfSession, homeBotOfSession } from '../../../bots/bot-session-tabs'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { ownerOnly } from './bots-caller-gates'
@@ -60,6 +60,10 @@ export const BOT_OFFER_ANSWER_METHOD = defineMethod({
       }
       if (!sessionId) {
         throw new InvalidArgumentError('Missing chat session.')
+      }
+      await context.runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
+      if (homeBotOfSession(context.runtime.bots, sessionId)?.id !== botId) {
+        throw new InvalidArgumentError("That chat isn't one of this bot's.")
       }
     }
     context.runtime.bots.assertEnabled()

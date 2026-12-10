@@ -8,7 +8,7 @@ import {
   type WorkspaceKey
 } from '../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { botWorkspaceKeys } from '../../../../shared/bots/bot-homes'
+import { botWorkspaceKeys, isBotWorkFolder } from '../../../../shared/bots/bot-homes'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { botHomeLookup } from './runtime-worktree-ps-summaries'
 
@@ -34,7 +34,7 @@ export function collectAgentWorkspaceSet(
   }
   const homeKey = folderWorkspaceKey(bot.folderWorkspaceId)
   const homeOf = botHomeLookup(store, worktrees, ownInstallationId)
-  const keys = new Set<WorkspaceKey>(botWorkspaceKeys(bot))
+  const keys = new Set<WorkspaceKey>([homeKey])
   const repoIds = new Set<string>()
   const groupIds = new Set<string>()
   for (const worktree of worktrees) {
@@ -46,7 +46,8 @@ export function collectAgentWorkspaceSet(
   }
   for (const folder of store?.getFolderWorkspaces?.() ?? []) {
     const key = folderWorkspaceKey(folder.id)
-    if (homeOf(key, folderWorkspaceToWorktree(folder)) === homeKey) {
+    // Team sharing stays home-only: a teammate is never listed the owner's work folders.
+    if (!isBotWorkFolder(bot, key) && homeOf(key, folderWorkspaceToWorktree(folder)) === homeKey) {
       keys.add(key)
       groupIds.add(folder.projectGroupId)
     }

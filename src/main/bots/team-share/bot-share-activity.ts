@@ -10,17 +10,18 @@ import {
   readAgentSessionRecordStore
 } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { readBotActivity, runtimeBotActivityHost, type BotActivityHost } from '../bot-activity-host'
-import { botShareChatIsTheirs } from './bot-share-chats'
+import { botShareChatIsTheirs, botShareHomeOnly } from './bot-share-chats'
 
 export async function readBotShareActivity(
   runtime: OrcaRuntimeService,
   scope: BotShareCallerScope,
   base: BotActivityHost = runtimeBotActivityHost(runtime)
 ): Promise<BotActivityRead> {
-  const bot = runtime.bots.list().find((entry) => entry.id === scope.botId)
-  if (!bot) {
+  const found = runtime.bots.list().find((entry) => entry.id === scope.botId)
+  if (!found) {
     throw new Error('bot_not_found')
   }
+  const bot = botShareHomeOnly(found)
   const owns = botShareChatIsTheirs(runtime, scope)
   const chats = (await readBotChats(runtime, bot, null)).filter((chat) => owns(chat.id))
   const store = readAgentSessionRecordStore()

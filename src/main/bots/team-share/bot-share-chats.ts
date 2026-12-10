@@ -31,7 +31,7 @@ import type {
 } from '../../runtime/rpc/callers/rpc-caller-scope'
 import type { RpcContext } from '../../runtime/rpc/core'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { botOfSession } from '../bot-session-tabs'
+import { homeBotOfSession } from '../bot-session-tabs'
 import { actingShareScopeOf } from './teammate-view-caller'
 import {
   readBotConversationActsFor,
@@ -180,13 +180,19 @@ export function botShareChatIsTheirs(
   return (chatId) => isWorkOf(chatWorkPerson(readBotConversationActsFor(sources, chatId)), reader)
 }
 
-/** Whether a teammate reaches a session: any chat of the shared agent, whoever it is for (rule 1). */
+/** Whether a teammate reaches a session: any chat in the shared agent's home, whoever it is for
+ *  (rule 1); never one in the owner's work folders. */
 export function botShareReachesSession(
   sources: Pick<OrcaRuntimeService, 'bots'>,
   scope: BotShareCallerScope,
   sessionId: string
 ): boolean {
-  return botOfSession(sources.bots, sessionId)?.id === scope.botId
+  return homeBotOfSession(sources.bots, sessionId)?.id === scope.botId
+}
+
+/** The shared agent as a teammate reads it: its home alone, never the owner's work folders. */
+export function botShareHomeOnly<B extends Pick<Bot, 'workFolderWorkspaceIds'>>(bot: B): B {
+  return bot.workFolderWorkspaceIds?.length ? { ...bot, workFolderWorkspaceIds: [] } : bot
 }
 
 /** Whose empty chat New chat may open again: one that acts for its opener alone, since reopening

@@ -13,7 +13,7 @@ import {
   writesNamedTabList
 } from './teammate-rules'
 import { botLinearWorkspaces, botSlackApps } from '../../../shared/bot-types'
-import { botOfSession } from '../bot-session-tabs'
+import { homeBotOfSession } from '../bot-session-tabs'
 import { webhookAgentOf } from '../../runtime/rpc/methods/bots-composio-ingress'
 import {
   admitBotShareCall,
@@ -74,7 +74,7 @@ function namesAnotherAgent(
   }
   if (
     named.callerSessionId !== undefined &&
-    botOfSession(context.runtime.bots, named.callerSessionId)?.id !== scope.botId
+    homeBotOfSession(context.runtime.bots, named.callerSessionId)?.id !== scope.botId
   ) {
     return true
   }
