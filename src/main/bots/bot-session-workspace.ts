@@ -15,16 +15,16 @@ export function botSessionWorkspaceKey(
     : folderWorkspaceKey(bot.folderWorkspaceId)
 }
 
-/** The selector a new conversation starts by: the bot's own work folder when named, else its home. */
-export function botSessionSelector(
+/** The selector of the bot's own work folder a new conversation names; undefined for its home. */
+export function botWorkFolderSelector(
   bot: BotWorkspaces,
   workFolderWorkspaceId: string | undefined
-): string {
-  if (
-    workFolderWorkspaceId !== undefined &&
-    !bot.workFolderWorkspaceIds?.includes(workFolderWorkspaceId)
-  ) {
+): string | undefined {
+  if (workFolderWorkspaceId === undefined) {
+    return undefined
+  }
+  if (!bot.workFolderWorkspaceIds?.includes(workFolderWorkspaceId)) {
     throw new Error('folder_not_owned')
   }
-  return `id:${folderWorkspaceKey(workFolderWorkspaceId ?? bot.folderWorkspaceId)}`
+  return `id:${folderWorkspaceKey(workFolderWorkspaceId)}`
 }

@@ -9,7 +9,7 @@ import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import type { RpcContext } from '../core'
 
 export async function startBotFolderSession(
-  context: RpcContext,
+  context: Pick<RpcContext, 'runtime' | 'caller' | 'callerScope'>,
   bot: Bot,
   folderPath: string,
   agent: BotAgent | undefined

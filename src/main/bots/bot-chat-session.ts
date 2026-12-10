@@ -2,7 +2,7 @@
 // Home Chat: the owner's, shared with its direct messages, and one per teammate it is shared with.
 import { opensHostTab } from '../../shared/bots/bot-acts-for'
 import { actsForTabPerson } from './team-share/teammate-rules'
-import type { BotSessionStart } from './bot-session-start'
+import { botWorkFolderSelector, type BotSessionStart } from './bot-session-start'
 import { randomUUID } from 'node:crypto'
 import {
   AGENT_CHAT_PERMISSION_MODE_OPTION_ID,
@@ -34,6 +34,7 @@ import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-seri
 import type { StructuredAgentSessionCloseOutcome } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import type { BotController } from './bot-controller'
 import {
+  botWorkspaceSelector,
   closeReplacedBotChat,
   dropReplacedChatMail,
   handOverReplacedBotChatRuns,
@@ -43,7 +44,6 @@ export { botOnAgent, botWorkspaceSelector, closeBotSession } from './bot-chat-re
 import type { QueuedCarryHost } from './bot-chat-queued-carry'
 import { botStartOptions } from './bot-start-options'
 import { BotSessionRefusedError } from './bot-session-refused-error'
-import { botSessionSelector } from './bot-session-workspace'
 import {
   showBotSessionTab,
   syncBotSessionTabSnapshot,
@@ -297,7 +297,7 @@ export async function startBotSession(
       expectedRuntimeFence: null,
       payloadFingerprint: ''
     },
-    worktree: botSessionSelector(bot, input.workFolderWorkspaceId),
+    worktree: botWorkFolderSelector(bot, input.workFolderWorkspaceId) ?? botWorkspaceSelector(bot),
     agent: bot.agent,
     // Whom it acts for names its tab's person; background work has none.
     person: input.background ? 'no-one' : actsForTabPerson(bot, input.actsFor.actsFor),
