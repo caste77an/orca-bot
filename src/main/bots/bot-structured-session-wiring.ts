@@ -241,12 +241,12 @@ export function botStructuredSessionWiring(deps: {
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = botOfRecord(record)
-      const { tools, launched } = await sessionMcpLaunchTools(bot, record, launchDirectory, {
+      const withHome = bot && { ...bot, home: botHomeFolder(bot) }
+      const { tools, launched } = await sessionMcpLaunchTools(withHome, record, launchDirectory, {
         relays,
         ...(spawnToken ? { spawnToken } : {}),
         isHostMcpEnabled: () => botOfRecord(record)?.hostMcpServers === true,
-        ...(bot ? { workspaceKey: getBotMcpWorkspaceKey(bot, deps.store()) } : {}),
-        botHome: bot ? botHomeFolder(bot) : undefined
+        ...(bot ? { workspaceKey: getBotMcpWorkspaceKey(bot, deps.store()) } : {})
       })
       launchedTools.set(record.sessionId, launched)
       if (launched && bot) {

@@ -41,13 +41,14 @@ function withHomePaths(
   const homeSearch = memorySearch.replace(/(?<=^|\s)memory\/?(?=\s|$)/, () =>
     quote(api.join(home, 'memory'))
   )
-  return text
-    .replaceAll(memorySearch, () => homeSearch)
-    .replace(BOT_FILE_MENTION, (_, folder?: string, rest?: string, file?: string) =>
+  const convert = (part: string) =>
+    part.replace(BOT_FILE_MENTION, (_, folder?: string, rest?: string, file?: string) =>
       file
         ? api.join(home, `${file}.md`)
         : `${api.join(home, folder ?? '')}${api.sep}${(rest ?? '').replaceAll('/', api.sep)}`
     )
+  // The inserted command is already in the home: converting around it keeps its path from being read again.
+  return text.split(memorySearch).map(convert).join(homeSearch)
 }
 
 /** A work folder chat's Tools and Rules: the bot's files named in its home, and no hand-off to a
@@ -108,5 +109,5 @@ export function isBotHomeFilePath(
   const api = pathApi(platform)
   // Comparison keys only: the macOS picker's NFD and an agent's NFC name the same file.
   const key = (value: string) => normalizeRuntimePathForLocalPlatform(value, platform)
-  return key(api.resolve(where.cwd, path)) === key(api.join(where.home, name))
+  return key(api.resolve(where.cwd, path)) === key(api.resolve(where.home, name))
 }

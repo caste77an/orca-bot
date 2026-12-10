@@ -120,7 +120,7 @@ describe('the MCP servers a chat launches with', () => {
     await writeBotToolServers(botFolder, [own])
     const launchBot = (hostMcpServers: boolean) =>
       sessionMcpLaunchTools(
-        { id: 'scout', hostMcpServers },
+        { id: 'scout', hostMcpServers, home: botFolder },
         session('claude', 'folder:h'),
         botFolder,
         {
@@ -148,10 +148,10 @@ describe('the MCP servers a chat launches with', () => {
     await writeBotToolServers(home, [{ name: 'mine', command: 'npx', args: ['mine-mcp'] }])
 
     const launch = await sessionMcpLaunchTools(
-      { id: 'scout', hostMcpServers: false },
+      { id: 'scout', hostMcpServers: false, home },
       session('claude', 'folder:work'),
       project,
-      { relay, botHome: home }
+      { relay }
     )
 
     const launchedServerNames = launch.tools.servers.map((server) => server.name)
@@ -180,18 +180,20 @@ describe('the MCP servers a chat launches with', () => {
       }
     ])
 
+    const homeA = tempDir('bot-a-home-')
     const launchA = await sessionMcpLaunchTools(
-      { id: 'bot-a', hostMcpServers: true },
+      { id: 'bot-a', hostMcpServers: true, home: homeA },
       session('claude', 'folder:a'),
-      tempDir('bot-a-home-'),
+      homeA,
       { relay, hostFolder }
     )
     expect(launchA.tools.servers.map((server) => server.name)).toEqual(['only-a'])
 
+    const homeB = tempDir('bot-b-home-')
     const launchB = await sessionMcpLaunchTools(
-      { id: 'bot-b', hostMcpServers: true },
+      { id: 'bot-b', hostMcpServers: true, home: homeB },
       session('claude', 'folder:b'),
-      tempDir('bot-b-home-'),
+      homeB,
       { relay, hostFolder }
     )
     expect(launchB.tools.servers.map((server) => server.name)).toEqual(['only-b', 'not-a'])
@@ -622,10 +624,11 @@ describe('the MCP servers a chat launches with', () => {
     )
     expect(absent.tools.hostMcpConfigAbsent).toBe(true)
 
+    const botHome = tempDir('mcp-bot-home-')
     const bot = await sessionMcpLaunchTools(
-      makeTestBot({ id: 'bot-1', hostMcpServers: false }),
+      { ...makeTestBot({ id: 'bot-1', hostMcpServers: false }), home: botHome },
       session('antigravity', 'folder:bot-1'),
-      tempDir('mcp-bot-home-'),
+      botHome,
       { relay, hostFolder: neverConfigured }
     )
     expect(bot.tools.hostMcpConfigAbsent).toBe(false)

@@ -12,7 +12,7 @@ export function botNotificationFor(news: AttentionNews): keyof BotNotifications 
   return news.outcome === 'success' ? 'taskComplete' : 'couldNotFinish'
 }
 
-/** A bot's switch off silences that news from its home: no unread, banner, sound or push. */
+/** A bot's switch off silences that news from its home or a work folder: no unread, banner, sound or push. */
 export function isBotAttentionSilenced(
   bots: readonly Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'notifications'>[],
   workspaceId: string,

@@ -63,7 +63,7 @@ describe("a bot's tools file", () => {
     const folder = tempDir('bot-tools-file-')
     await writeBotToolServers(folder, [notion])
     const { tools } = await sessionMcpLaunchTools(
-      { id: 'scout' },
+      { id: 'scout', home: folder },
       { provider: 'grok', location: { workspaceId: folderWorkspaceKey('scout-home') } },
       folder,
       { relay }
@@ -302,9 +302,14 @@ describe('the tools a chat launched with', () => {
     provider = 'codex',
     workspaceId = folderWorkspaceKey('scout-home')
   ) =>
-    sessionMcpLaunchTools({ id: 'scout' }, { provider, location: { workspaceId } }, folder, {
-      relay
-    }).then(({ launched }) => ({ launched: launched?.bot }))
+    sessionMcpLaunchTools(
+      { id: 'scout', home: folder },
+      { provider, location: { workspaceId } },
+      folder,
+      {
+        relay
+      }
+    ).then(({ launched }) => ({ launched: launched?.bot }))
 
   it('changes the revision when the first tool is added and the last tool is removed', async () => {
     const folder = tempDir('bot-tools-revision-')

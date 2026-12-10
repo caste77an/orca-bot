@@ -84,12 +84,12 @@ async function hostServersFor(
 }
 
 /**
- * The session's servers. `bot` is the bot whose home the session runs in, or null. `launched` is
- * what the session's next turns compare against to pick up a change to the servers it got; null
- * when the host list couldn't be read.
+ * The session's servers. `bot` is the bot the session is for, with its home folder, or null.
+ * `launched` is what the session's next turns compare against to pick up a change to the servers it
+ * got; null when the host list couldn't be read.
  */
 export async function sessionMcpLaunchTools(
-  bot: Pick<Bot, 'id' | 'hostMcpServers'> | null,
+  bot: (Pick<Bot, 'id' | 'hostMcpServers'> & { home: string }) | null,
   record: LaunchRecord,
   launchDirectory: string,
   deps: {
@@ -102,8 +102,6 @@ export async function sessionMcpLaunchTools(
     isHostMcpEnabled?: () => boolean
     /** Optional override workspace key (e.g., bound Project primary repo ID for project-bound bots). */
     workspaceKey?: string | null
-    /** The bot's home when the session runs in a work folder: its tools are never read from there. */
-    botHome?: string
   } = {}
 ): Promise<{ tools: SessionMcpTools; launched: SessionLaunchedTools | null }> {
   const relay = deps.relay ?? botToolRelay
@@ -121,8 +119,7 @@ export async function sessionMcpLaunchTools(
   const defaultKey = mcpServerWorkspaceKeyOf(record.location.workspaceId)
   if (bot) {
     const hostGen = relay.hostRevocationGeneration?.(bot.id)
-    const botFolder = deps.botHome ?? launchDirectory
-    const own = await readBotLaunchServers(botFolder)
+    const own = await readBotLaunchServers(bot.home)
     const botWorkspace: HostWorkspace = {
       key: deps.workspaceKey !== undefined ? deps.workspaceKey : defaultKey
     }
@@ -139,7 +136,7 @@ export async function sessionMcpLaunchTools(
     const tools = await SessionMcpTools.for(
       relay,
       {
-        bot: { botId: bot.id, folder: botFolder },
+        bot: { botId: bot.id, folder: bot.home },
         agent: record.provider,
         ...keep,
         ...(hostGen === undefined ? {} : { hostRevocationGeneration: hostGen })

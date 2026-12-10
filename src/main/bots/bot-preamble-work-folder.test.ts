@@ -9,8 +9,8 @@ import type {
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { localBotHomeFilesystem } from './bot-home'
 import { createBotMemoryRecord } from './bot-memory-record'
-import { botSessionPreamble } from './bot-preamble'
-import { BOT_WORKER_HANDOFF_RULE_PREFIX } from './bot-preamble-work-folder'
+import { botRulesBlock, botSessionPreamble } from './bot-preamble'
+import { BOT_WORKER_HANDOFF_RULE_PREFIX, botWorkFolderRules } from './bot-preamble-work-folder'
 import { botSessionInstructions } from './bot-session-instructions'
 import { createBotTurnContext } from './bot-turn-context'
 import { TAKEN } from './bot-turn-rules.test-fixture'
@@ -142,3 +142,25 @@ it("a work folder chat's turns never read or rewrite the project's SOUL.md or ME
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+// The command and paths are quoted for the machine the test runs on; Windows quotes them differently.
+it.skipIf(process.platform === 'win32')(
+  "a work folder chat's rules name every bot file in the home and drop the worker hand-off",
+  () => {
+    const place = { workFolder: '/projects/shop', home: '/homes/dev' }
+    const block = botRulesBlock('claude', place)
+    expect(botRulesBlock('claude')).toContain(BOT_WORKER_HANDOFF_RULE_PREFIX)
+    expect(block).not.toContain(BOT_WORKER_HANDOFF_RULE_PREFIX)
+    expect(block).toContain("'/homes/dev/memory'")
+    const ours = new Set(botWorkFolderRules(place))
+    const orcas = block
+      .split('\n')
+      .filter((line) => !ours.has(line))
+      .join('\n')
+    expect(orcas).not.toMatch(/(?<![\w./\\-])(?:(?:memory|skills)\/|(?:MEMORY|SOUL)\.md)/)
+    expect(orcas).not.toMatch(/find memory\b/)
+    expect(
+      botRulesBlock('claude', { workFolder: '/projects/shop', home: '/srv/봇memory/x' })
+    ).toContain("find '/srv/봇memory/x/memory' -maxdepth")
+  }
+)
