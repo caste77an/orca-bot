@@ -98,13 +98,13 @@ export function createBotTurnContext(
     return withBotRulesUpdate(known, held, plan, (orcaRules) => update(sessionId, { orcaRules }))
   }
   return {
-    launched: (sessionId, botId, folder, files, delivered, orcaRules) => {
+    launched: (sessionId, botId, folder, files, delivered, orcaRules, cwd = folder) => {
       record.started(botId, files.memory)
       given.set(
         sessionId,
         launchedBotTurnGiven({
           botId,
-          folder,
+          where: { home: folder, cwd },
           files,
           delivered,
           memoryRecord: record.version(botId),
@@ -297,7 +297,7 @@ export function createBotTurnContext(
             const scanned =
               journal.head ?? items.reduce((max, item) => Math.max(max, item.sequence), 0)
             const botWrote = (name: 'SOUL.md' | 'MEMORY.md'): boolean =>
-              since !== null && turn.some((item) => writesHomeFile(item.body, name))
+              since !== null && turn.some((item) => writesHomeFile(item.body, name, entry.where))
             const memory = fingerprint(tagged.text)
             // Only a file the turn changed has anything to take; an unchanged one is already had.
             const changed =

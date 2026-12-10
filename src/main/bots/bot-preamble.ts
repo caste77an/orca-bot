@@ -7,8 +7,13 @@ import { fenceQuotedText } from '../../shared/quoted-text-fence'
 import { BOT_QUIET_MARKER } from '../../shared/bot-quiet-result'
 import { BOT_ITEMS_UI_READY } from '../../shared/bot-items-ui'
 import { workflowWaitRecipe } from '../../shared/automation-workflow-wait-recipe'
-import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import { BOT_SHELL_QUOTING, type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
+import {
+  botFilesFolder,
+  botWorkFolderRulesSection,
+  type BotWorkFolderPlace
+} from './bot-preamble-work-folder'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
 import { teamSharingOn } from './team-share/team-sharing-switch'
 import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-command'
@@ -183,15 +188,19 @@ export function buildBotPreamble(input: {
   agent: BotAgent
   soul: string | null
   memory: string | null
+  /** A chat in a folder its owner picked, which is not its home. */
+  workFolder?: BotWorkFolderPlace
 }): string {
   const { tools, rules } = botRulesSections(input.agent)
   return [
-    `You are ${input.name}, a bot that runs in Orca. Your home is the current folder.`,
+    input.workFolder
+      ? `You are ${input.name}, a bot that runs in Orca.`
+      : `You are ${input.name}, a bot that runs in Orca. Your home is the current folder.`,
     tools,
     `## SOUL.md\n\n${input.soul?.trim() || '(empty)'}`,
     botNameLine(input.name),
     `## MEMORY.md\n\n${quotedBotMemory(input.memory)}`,
-    rules
+    input.workFolder ? botWorkFolderRulesSection(rules, input.workFolder) : rules
   ].join('\n\n')
 }
 
@@ -237,16 +246,25 @@ export async function readBotPreamble(
   fs: Pick<BotHomeFilesystem, 'readText'>,
   bot: Pick<Bot, 'name' | 'agent'>,
   folder: string,
-  onRead?: (files: BotHomeFiles) => void
+  onRead?: (files: BotHomeFiles) => void,
+  /** A folder its owner picked, where the chat runs; `folder` is then the bot's home. */
+  workFolder?: string
 ): Promise<string> {
   const files = await readBotHomeFiles(fs, folder)
   onRead?.(files)
-  return buildBotPreamble({ name: bot.name, agent: bot.agent, ...files })
+  return buildBotPreamble({
+    name: bot.name,
+    agent: bot.agent,
+    ...files,
+    ...(workFolder ? { workFolder: { workFolder, home: folder } } : {})
+  })
 }
 
-/** The preamble for a session in a bot's home workspace, read from the folder it runs in; null elsewhere. */
+/** The preamble for a session in a bot's home or work folder workspace, its files read from the
+ *  folder a home chat runs in or from the home; null elsewhere. */
 export async function botSessionPreamble<
-  B extends Pick<Bot, 'name' | 'agent' | 'folderWorkspaceId'>
+  B extends Pick<Bot, 'name' | 'agent' | 'folderWorkspaceId'> &
+    Partial<Pick<Bot, 'workFolderWorkspaceIds'>>
 >(
   bots: readonly B[],
   session: {
@@ -257,17 +275,22 @@ export async function botSessionPreamble<
     provider?: string
   },
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
-  /** `agent` is the one the preamble was rendered for. */
-  onRead?: (bot: B, files: BotHomeFiles, agent: BotAgent) => void
+  /** `agent` is the one the preamble was rendered for; `folder` the one the files were read from. */
+  onRead?: (bot: B, files: BotHomeFiles, agent: BotAgent, folder: string) => void,
+  /** The bot's home, where a chat in one of its work folders reads its files. */
+  homeFolderOf?: (bot: B) => string
 ): Promise<string | null> {
-  const bot = bots.find(
-    (entry) => folderWorkspaceKey(entry.folderWorkspaceId) === session.workspaceId
-  )
-  if (!bot) {
+  const bot = botOfHomeWorkspace(bots, session.workspaceId)
+  const place = bot ? botFilesFolder(bot, session, homeFolderOf) : null
+  if (!bot || !place) {
     return null
   }
   const agent = botSessionAgent(bot.agent, session.provider)
-  return readBotPreamble(fs, { name: bot.name, agent }, session.launchDirectory, (files) =>
-    onRead?.(bot, files, agent)
+  return readBotPreamble(
+    fs,
+    { name: bot.name, agent },
+    place.folder,
+    (files) => onRead?.(bot, files, agent, place.folder),
+    place.workFolder
   )
 }

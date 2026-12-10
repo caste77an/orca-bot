@@ -2,7 +2,7 @@
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import { botRulesBlock, botSessionPreamble } from './bot-preamble'
-import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
+import { type BotHomeFilesystem, botHomeFolder, localBotHomeFilesystem } from './bot-home'
 import type { BotTurnContext } from './bot-turn-context'
 
 function startsFresh(record: BotSessionLaunch): boolean {
@@ -28,16 +28,19 @@ type BotSessionLaunch = Pick<
   instructionsEachStart: boolean
 }
 
-/** A bot session's preamble, read from the folder it runs in, recorded as what its agent has. */
+/** A bot session's preamble, read from the folder it runs in or, in a work folder, from the bot's
+ *  home, recorded as what its agent has. */
 export async function botSessionInstructions(
   context: Pick<BotTurnContext, 'launched' | 'linkedSkillsLaunched'>,
-  bots: readonly (Pick<Bot, 'id' | 'name' | 'agent' | 'folderWorkspaceId'> &
-    Partial<Pick<Bot, 'skillProjects'>>)[],
+  bots: readonly (Pick<Bot, 'id' | 'name' | 'agent' | 'folderWorkspaceId' | 'folder'> &
+    Partial<Pick<Bot, 'skillProjects' | 'workFolderWorkspaceIds'>>)[],
   record: BotSessionLaunch,
   launchDirectory: string,
   /** How to use its linked projects' skills; a resumed agent gets it on its next turn. */
   linkedSkills: string | null = null,
-  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem
+  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
+  /** Where bot homes are; the host's own unless given. */
+  botsRoot?: string
 ): Promise<string | null> {
   let neverLinked = false
   const preamble = await botSessionPreamble(
@@ -49,17 +52,27 @@ export async function botSessionInstructions(
       provider: record.provider
     },
     fs,
-    (bot, files, agent) => {
+    (bot, files, agent, folder) => {
       // Unlinking leaves an empty list, so a bot without one never had linked skills to replace.
       neverLinked = bot.skillProjects === undefined
-      context.launched(record.sessionId, bot.id, launchDirectory, files, startsFresh(record), {
-        block: botRulesBlock(agent),
-        name: bot.name,
-        delivered: rulesDelivered(record),
-        recorded: record.instructionsKey ?? null,
-        rebuilt: record.instructionsEachStart
-      })
-    }
+      // `folder` is where its turns reread and rewrite the bot's files: never a work folder.
+      context.launched(
+        record.sessionId,
+        bot.id,
+        folder,
+        files,
+        startsFresh(record),
+        {
+          block: botRulesBlock(agent),
+          name: bot.name,
+          delivered: rulesDelivered(record),
+          recorded: record.instructionsKey ?? null,
+          rebuilt: record.instructionsEachStart
+        },
+        launchDirectory
+      )
+    },
+    (bot) => botHomeFolder(bot, botsRoot)
   )
   if (preamble === null) {
     return null

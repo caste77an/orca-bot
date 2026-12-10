@@ -13,6 +13,8 @@ import {
 /** Null: the agent's copy is unknown, so the next turn sends the file. */
 export type BotTurnGiven = BotTurnSkills & {
   folder: string
+  /** The home (`folder`) and where the agent runs, which tell the bot's own files among its edits. */
+  where: { home: string; cwd: string }
   soul: string | null
   memory: string | null
   /** What the agent knows of MEMORY.md (`botMemoryKnown`), so a change sends only its lines; null:
@@ -41,7 +43,7 @@ export type BotTurnGiven = BotTurnSkills & {
 /** What a launch gave its agent: the files when `delivered`, and nothing yet of memory/ or turns. */
 export function launchedBotTurnGiven(launch: {
   botId: string
-  folder: string
+  where: { home: string; cwd: string }
   files: BotHomeFiles
   delivered: boolean
   memoryRecord: number
@@ -53,7 +55,8 @@ export function launchedBotTurnGiven(launch: {
   const { files, delivered, prior } = launch
   return {
     botId: launch.botId,
-    folder: launch.folder,
+    folder: launch.where.home,
+    where: launch.where,
     soul: delivered ? fingerprint(files.soul) : null,
     memory: delivered ? fingerprint(files.memory) : null,
     memoryText: delivered ? botMemoryKnown(null, files.memory) : null,

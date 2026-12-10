@@ -1,6 +1,5 @@
 // Labels a bot's automation runs carry, and which of its home files a turn's edits wrote.
 
-import { basename } from 'node:path'
 import type { AgentJournalItemBody } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
 import {
@@ -9,6 +8,7 @@ import {
 } from '../../shared/bots/bot-memory-source'
 import { AUTOMATION_EVENT_SOURCE_NAMES } from '../automations/automation-event-prompt'
 import { editFilesFromToolPair } from '../../shared/native-chat/tools/native-chat-edit-normalize'
+import { isBotHomeFilePath } from './bot-preamble-work-folder'
 
 /** An automation run's label, as its message carries it: the event that started it, else itself. */
 export function automationRunMemoryLabel(
@@ -39,7 +39,11 @@ function editedPaths(body: AgentJournalItemBody): string[] {
   return (files ?? []).flatMap((file) => (file.oldPath ? [file.path, file.oldPath] : [file.path]))
 }
 
-/** Whether an edit in the bot's own turn changed this home file. */
-export function writesHomeFile(body: AgentJournalItemBody, name: 'SOUL.md' | 'MEMORY.md'): boolean {
-  return editedPaths(body).some((path) => basename(path) === name)
+/** Whether an edit in the bot's own turn changed this home file; a relative path is `where.cwd`'s. */
+export function writesHomeFile(
+  body: AgentJournalItemBody,
+  name: 'SOUL.md' | 'MEMORY.md',
+  where: { home: string; cwd: string; platform?: NodeJS.Platform }
+): boolean {
+  return editedPaths(body).some((path) => isBotHomeFilePath(path, name, where))
 }

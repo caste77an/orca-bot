@@ -49,7 +49,13 @@ describe('standing instructions on every start', () => {
   })
 
   it('makes a reopened chat count as given its Tools and Rules only when its agent declares it', async () => {
-    const bot = { id: 'b1', name: 'Scout', agent: 'cursor' as const, folderWorkspaceId: 'home' }
+    const bot = {
+      id: 'b1',
+      name: 'Scout',
+      agent: 'cursor' as const,
+      folder: 'scout',
+      folderWorkspaceId: 'home'
+    }
     const launchedWith = async (instructionsEachStart: boolean) => {
       const launched: Parameters<BotTurnContext['launched']>[] = []
       await botSessionInstructions(
