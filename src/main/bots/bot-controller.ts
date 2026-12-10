@@ -37,6 +37,7 @@ import {
 import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-workspace'
 import { withoutBotHandover } from './bot-side-chat-handover'
 import { newBotRecord } from './bot-new-record'
+import { removableBotWorkFolders } from './bot-work-folder'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { BotHomeOf, BotHomePointer } from '../../shared/bots/bot-home-of'
 
@@ -335,6 +336,10 @@ export class BotController {
       if (workspace) {
         // Stops the workspace's processes, which could otherwise hold the folder open.
         await this.deps.deleteFolderWorkspace(workspace.id)
+      }
+      // Records only: the folders on disk are the owner's own.
+      for (const id of removableBotWorkFolders(store, bot, this.deps.botsRoot())) {
+        await this.deps.deleteFolderWorkspace(id)
       }
       if (deleteFolder) {
         // Before the record goes, so a failed removal can be retried.

@@ -1,9 +1,9 @@
 // Post-delete cleanup for orchestration rows and orphaned child worker processes of a deleted bot.
 import { isOrcaSessionId } from '../../../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../../../shared/bot-types'
+import { botWorkspaceKeys } from '../../../../shared/bots/bot-homes'
 import { forEachWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
 import type { BotDeleteParams } from '../../../../shared/rpc-contract/bots-params'
-import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { teammateTabListKey } from '../../../bots/team-share/teammate-rules'
 import { composioSetupHomes } from '../../../composio/composio-setup-homes'
 import { googleSetupRuns } from '../../../google/google-setup-runs'
@@ -46,7 +46,7 @@ function resolveMemoizedRoot(
 
 /** Collects every known session id (and /clear root) belonging to `bot` before its home is removed. */
 export function collectBotSessionIds(
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'>
 ): string[] {
   const ids = new Set<string>()
   const hostStore = getStructuredAgentSessionHost()?.deps.store
@@ -71,12 +71,15 @@ export function collectBotSessionIds(
       add(share.homeSessionId)
     }
   }
-  const homeKey = folderWorkspaceKey(bot.folderWorkspaceId)
+  const keys = botWorkspaceKeys(bot)
   if (hostStore && typeof hostStore.conversationIdsKeyedBy === 'function') {
-    hostStore.conversationIdsKeyedBy(workspaceConversationKeys, homeKey).forEach(add)
+    for (const key of keys) {
+      hostStore.conversationIdsKeyedBy(workspaceConversationKeys, key).forEach(add)
+    }
   } else if (reader) {
+    const keySet = new Set<string>(keys)
     for (const record of reader.listRecords()) {
-      if (record.location.workspaceId === homeKey) {
+      if (keySet.has(record.location.workspaceId)) {
         add(record.sessionId)
       }
     }
@@ -140,7 +143,9 @@ export async function deleteBotHandler(
   const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
   const sessionIds = bot ? collectBotSessionIds(bot) : []
   if (bot) {
-    refuseUnsavedFolderDrafts(runtime.requireStore(), bot.folderWorkspaceId)
+    for (const id of [bot.folderWorkspaceId, ...(bot.workFolderWorkspaceIds ?? [])]) {
+      refuseUnsavedFolderDrafts(runtime.requireStore(), id)
+    }
     await composioBotsOf(runtime).willDelete(bot.id)
     await forgetDeletedBotTools(runtime, bot)
   }
