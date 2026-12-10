@@ -21,14 +21,35 @@ export type BotHomeOwner = Pick<Bot, 'folderWorkspaceId'> & {
   createdAt?: unknown
 }
 
-/** The bot whose home `workspaceId` is: every chat there is that bot's, and is named by it. */
-export function botOfHomeWorkspace<B extends Pick<Bot, 'folderWorkspaceId'>>(
+type BotWorkspaceOwner = Pick<Bot, 'folderWorkspaceId'> &
+  Partial<Pick<Bot, 'workFolderWorkspaceIds'>>
+
+/** The home's workspace key first, then each work folder's. */
+export function botWorkspaceKeys(bot: BotWorkspaceOwner): string[] {
+  return [
+    folderWorkspaceKey(bot.folderWorkspaceId),
+    ...(bot.workFolderWorkspaceIds ?? []).map(folderWorkspaceKey)
+  ]
+}
+
+export function botOwnsWorkspace(bot: BotWorkspaceOwner, workspaceId: string): boolean {
+  return botWorkspaceKeys(bot).includes(workspaceId)
+}
+
+/** A work folder, never the home. */
+export function isBotWorkFolder(
+  bot: Partial<Pick<Bot, 'workFolderWorkspaceIds'>>,
+  workspaceId: string
+): boolean {
+  return (bot.workFolderWorkspaceIds ?? []).some((id) => folderWorkspaceKey(id) === workspaceId)
+}
+
+/** The bot whose home or work folder `workspaceId` is: every chat there is that bot's, and is named by it. */
+export function botOfHomeWorkspace<B extends BotWorkspaceOwner>(
   bots: readonly B[],
   workspaceId: string | null | undefined
 ): B | null {
-  return workspaceId
-    ? (bots.find((bot) => folderWorkspaceKey(bot.folderWorkspaceId) === workspaceId) ?? null)
-    : null
+  return workspaceId ? (bots.find((bot) => botOwnsWorkspace(bot, workspaceId)) ?? null) : null
 }
 
 export function isBotHome(workspace: BotHomeWorkspace, bot: BotHomeOwner): boolean {

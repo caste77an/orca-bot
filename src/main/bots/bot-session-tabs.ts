@@ -36,7 +36,10 @@ export function homeBotName(
   store:
     | {
         getSettings?: () => Partial<Pick<GlobalSettings, 'botsEnabled'>>
-        getBots?: () => readonly Pick<Bot, 'name' | 'folderWorkspaceId'>[]
+        getBots?: () => readonly Pick<
+          Bot,
+          'name' | 'folderWorkspaceId' | 'workFolderWorkspaceIds'
+        >[]
       }
     | null
     | undefined,

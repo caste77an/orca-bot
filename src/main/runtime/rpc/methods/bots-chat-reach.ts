@@ -22,7 +22,7 @@ export async function botChatMailReach(
     OrcaRuntimeService,
     'ensureStructuredAgentSessionHost' | 'getOrchestrationDb' | 'lookAround'
   >,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'>,
   id: string
 ): Promise<BotChatMailReach> {
   await runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
@@ -33,7 +33,7 @@ export async function botChatMailReach(
  *  unverifiable lineage, other-host, or missing store/record. */
 export function botChatMailReachNow(
   runtime: Pick<OrcaRuntimeService, 'getOrchestrationDb' | 'lookAround'>,
-  bot: Pick<Bot, 'folderWorkspaceId'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds'>,
   id: string
 ): BotChatMailReach {
   const store = readAgentSessionRecordStore()
@@ -72,7 +72,7 @@ export async function botChatTakingMail(
     OrcaRuntimeService,
     'ensureStructuredAgentSessionHost' | 'getOrchestrationDb' | 'lookAround'
   >,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'>,
   id: string
 ): Promise<{ title: string | null; sessionId: string } | null> {
   const reach = await botChatMailReach(runtime, bot, id)
@@ -85,7 +85,7 @@ export async function botChatForOpen(
     OrcaRuntimeService,
     'ensureStructuredAgentSessionHost' | 'getOrchestrationDb' | 'lookAround'
   >,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'>,
   id: string
 ): Promise<{ title: string | null; sessionId: string } | null> {
   const reach = await botChatMailReach(runtime, bot, id)
@@ -117,7 +117,7 @@ export async function botChatForOpen(
 /** Recheck the named chat after an awaited attachment claim, before committing its mail. */
 export function botChatTakingMailNow(
   runtime: Pick<OrcaRuntimeService, 'getOrchestrationDb' | 'lookAround'>,
-  bot: Pick<Bot, 'folderWorkspaceId'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds'>,
   id: string
 ): { title: string | null; sessionId: string } | null {
   const reach = botChatMailReachNow(runtime, bot, id)

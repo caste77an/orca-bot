@@ -13,7 +13,10 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 
 type BotHomeStore = {
   getSettings?: () => Partial<Pick<GlobalSettings, 'botsEnabled'>>
-  getBots?: () => readonly Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>[]
+  getBots?: () => readonly Pick<
+    Bot,
+    'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'
+  >[]
 }
 
 /** The session the bot whose home `workspaceId` is names Home now; null off a bot's page or with bots off. */

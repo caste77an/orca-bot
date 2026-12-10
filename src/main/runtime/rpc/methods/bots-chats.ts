@@ -156,7 +156,7 @@ export async function readBotChats(
     OrcaRuntimeService,
     'ensureStructuredAgentSessionHost' | 'getOrchestrationDb' | 'lookAround'
   >,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'>,
   callerSessionId: string | null,
   all = false
 ): Promise<BotChatRow[]> {
@@ -178,7 +178,7 @@ export async function callerBotChat(
     OrcaRuntimeService,
     'ensureStructuredAgentSessionHost' | 'getOrchestrationDb' | 'lookAround'
   >,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'>,
   caller: string
 ): Promise<{ id: string; sessionId: string } | null> {
   if (!isOrcaSessionId(caller)) {
@@ -249,7 +249,7 @@ export function botChatRecordRow(
 export function listBotChats(
   store: AgentSessionRecordReader | null,
   db: OrchestrationDb,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'>,
   callerSessionId: string | null,
   /** Look around and Tidy-up run as conversations in the bot's home, but are never chats. */
   backgroundRuns: BotBackgroundRuns
@@ -271,7 +271,7 @@ export function listBotChats(
 export function listBotChatsWith(
   context: StructuredSessionReachContext,
   store: AgentSessionRecordReader,
-  bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId' | 'shares'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds' | 'chatSessionId' | 'shares'>,
   callerSessionId: string | null,
   backgroundRuns: BotBackgroundRuns
 ): BotChatRow[] {

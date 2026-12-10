@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  botOfHomeWorkspace,
+  botWorkspaceKeys,
   getBotListedWorktreeIdentities,
   getBotWorkerWorktrees,
+  isBotWorkFolder,
   type BotOwnerMatchTarget
 } from './bot-homes'
+import { createBotLookupIndex } from './bot-lookup-index'
+import { folderWorkspaceKey } from '../workspace/identity/workspace-scope'
 import { buildBotSidebarTree } from './bot-sidebar-tree'
 import type { BotChatTreeChat } from './bot-chat-tree'
 import type { FolderWorkspace } from '../folder-workspaces/folder-workspace-types'
@@ -373,4 +378,24 @@ describe('getBotWorkerWorktrees and sidebar parity (STA-24056)', () => {
       legacyChild.id
     ])
   })
+})
+
+it('finds a bot by its home or a work folder and by nothing else', () => {
+  const bots = [
+    { id: 'a', folderWorkspaceId: 'home-a', workFolderWorkspaceIds: ['work-1'] },
+    { id: 'b', folderWorkspaceId: 'home-b' }
+  ]
+  expect(botOfHomeWorkspace(bots, folderWorkspaceKey('home-a'))?.id).toBe('a')
+  expect(botOfHomeWorkspace(bots, folderWorkspaceKey('work-1'))?.id).toBe('a')
+  expect(botOfHomeWorkspace(bots, folderWorkspaceKey('work-2'))).toBeNull()
+  expect(botOfHomeWorkspace(bots, undefined)).toBeNull()
+  expect(botWorkspaceKeys(bots[0])).toEqual([
+    folderWorkspaceKey('home-a'),
+    folderWorkspaceKey('work-1')
+  ])
+  expect(isBotWorkFolder(bots[0], folderWorkspaceKey('work-1'))).toBe(true)
+  expect(isBotWorkFolder(bots[0], folderWorkspaceKey('home-a'))).toBe(false)
+  const index = createBotLookupIndex(() => bots as never)
+  expect(index.byHome(folderWorkspaceKey('work-1'))?.id).toBe('a')
+  expect(index.byHome(folderWorkspaceKey('work-2'))).toBeNull()
 })

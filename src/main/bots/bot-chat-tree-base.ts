@@ -138,7 +138,7 @@ type BotChatBasePartial = Pick<BotChatBaseBuild, 'rootOf' | 'homeRoots' | 'origi
  *  background run). */
 function botChatBaseRow(
   ctx: BotChatBaseContext,
-  bot: Pick<Bot, 'folderWorkspaceId'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds'>,
   record: AgentSessionConversationView,
   build: BotChatBasePartial
 ): BotChatRecordRow | null {
@@ -152,7 +152,7 @@ function botChatBaseRow(
 export function botChatBaseChat(
   ctx: BotChatBaseContext,
   store: AgentSessionRecordReader,
-  bot: Pick<Bot, 'folderWorkspaceId'>,
+  bot: Pick<Bot, 'folderWorkspaceId' | 'workFolderWorkspaceIds'>,
   record: AgentSessionConversationView,
   build: BotChatBasePartial
 ): BotChatBaseChat | null {

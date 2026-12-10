@@ -1,5 +1,6 @@
 import type { Bot } from '../bot-types'
-import { folderWorkspaceKey, parseWorkspaceKey } from '../workspace/identity/workspace-scope'
+import { botWorkspaceKeys } from './bot-homes'
+import { parseWorkspaceKey } from '../workspace/identity/workspace-scope'
 
 const immutableBotSnapshots = new WeakSet<object>()
 
@@ -52,9 +53,17 @@ type IndexedBotEntry<B> = {
   bot: B
   id: string
   folderWorkspaceId: string
+  workFolderWorkspaceIds: readonly string[] | undefined
 }
 
-function sameEntries<B extends Pick<Bot, 'id' | 'folderWorkspaceId'>>(
+type IndexableBot = Pick<Bot, 'id' | 'folderWorkspaceId'> &
+  Partial<Pick<Bot, 'workFolderWorkspaceIds'>>
+
+function sameIds(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  return a === b || (a?.length === b?.length && (a ?? []).every((id, i) => id === b?.[i]))
+}
+
+function sameEntries<B extends IndexableBot>(
   entries: readonly IndexedBotEntry<B>[],
   current: readonly B[]
 ): boolean {
@@ -65,13 +74,14 @@ function sameEntries<B extends Pick<Bot, 'id' | 'folderWorkspaceId'>>(
       return (
         candidate === entry.bot &&
         candidate.id === entry.id &&
-        candidate.folderWorkspaceId === entry.folderWorkspaceId
+        candidate.folderWorkspaceId === entry.folderWorkspaceId &&
+        sameIds(candidate.workFolderWorkspaceIds, entry.workFolderWorkspaceIds)
       )
     })
   )
 }
 
-export type BotLookupIndex<B extends Pick<Bot, 'id' | 'folderWorkspaceId'>> = {
+export type BotLookupIndex<B extends IndexableBot> = {
   byId: (botId: string) => B | undefined
   byHome: (workspaceId: string | null | undefined) => B | null
   byHomeList: (workspaceId: string | null | undefined) => readonly B[]
@@ -81,7 +91,7 @@ export type BotLookupIndex<B extends Pick<Bot, 'id' | 'folderWorkspaceId'>> = {
 const EMPTY_BOTS: readonly never[] = []
 
 /** O(1) bot lookup by id and `folder:<id>` home; re-validates unbranded caller arrays for test seams. */
-export function createBotLookupIndex<B extends Pick<Bot, 'id' | 'folderWorkspaceId'>>(
+export function createBotLookupIndex<B extends IndexableBot>(
   readBots: () => readonly B[]
 ): BotLookupIndex<B> {
   let cached: {
@@ -103,13 +113,19 @@ export function createBotLookupIndex<B extends Pick<Bot, 'id' | 'folderWorkspace
     const byHome = new Map<string, B>()
     const entries: IndexedBotEntry<B>[] = []
     for (const bot of current) {
-      entries.push({ bot, id: bot.id, folderWorkspaceId: bot.folderWorkspaceId })
+      entries.push({
+        bot,
+        id: bot.id,
+        folderWorkspaceId: bot.folderWorkspaceId,
+        workFolderWorkspaceIds: bot.workFolderWorkspaceIds
+      })
       if (!byId.has(bot.id)) {
         byId.set(bot.id, bot)
       }
-      const homeKey = folderWorkspaceKey(bot.folderWorkspaceId)
-      if (!byHome.has(homeKey)) {
-        byHome.set(homeKey, bot)
+      for (const key of botWorkspaceKeys(bot)) {
+        if (!byHome.has(key)) {
+          byHome.set(key, bot)
+        }
       }
     }
     cached = { bots: current, entries, byId, byHome }
